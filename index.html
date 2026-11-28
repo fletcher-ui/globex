@@ -5,7 +5,7 @@
 <!-- Keep this line: the Globex launcher checks for it before using a download. -->
 <meta name="globex" content="site">
 <!-- Version: the launcher always picks the newest copy it can reach. Raise this number with every update. -->
-<meta name="globex-version" content="202611282100">
+<meta name="globex-version" content="202611282200">
 <!-- Optional extra addresses for this file (space-separated). The launcher remembers them and tries them first next time. -->
 <meta name="globex-mirrors" content="">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -425,6 +425,11 @@
   .ai-wiki.on { color: var(--text); background: var(--accent-soft); }
   .gate-card.teach { max-width: 560px; display: grid; gap: 10px; text-align: left; } .gate-card.teach h1, .gate-card.teach p { text-align: left; margin: 0; }
   .gate-card.teach input, .gate-card.teach textarea { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; outline: 0; resize: vertical; }
+  .comm-head { display: flex; align-items: center; gap: 16px; padding: 16px 18px; margin-bottom: 24px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
+  .comm-head > div { flex: 1; min-width: 0; } .comm-head strong { display: block; margin-bottom: 4px; } .comm-head span:not(.ai-beta) { color: var(--text-2); font-size: 13.5px; } .comm-head .ai-beta { margin-left: 6px; }
+  @media (max-width: 600px) { .comm-head { flex-direction: column; align-items: stretch; } }
+  .gate-card.teach select { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; }
+  .admin-game .nm small { color: var(--text-3); } .warn-t { color: #f59e0b; }
   .gate-card.teach .btn { width: auto; height: 38px; font-size: 14px; } .gate-card.teach .grow { flex: 1; }
   .teach-list { display: grid; gap: 4px; max-height: 200px; overflow-y: auto; } .teach-list small { color: var(--text-3); }
   .ai-beta { display: inline-block; vertical-align: middle; font-size: 10.5px; font-weight: 700; letter-spacing: .4px; padding: 2px 8px; border-radius: 999px; color: #f5b83d; background: rgba(245,184,61,.14); }
@@ -558,6 +563,7 @@
     <button class="icon-btn" id="pFav" title="Favorite"><svg class="i" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></svg></button>
     <button class="icon-btn" id="pReload" title="Restart game"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></svg></button>
     <button class="icon-btn" id="pSave" title="Save for offline"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button>
+    <button class="icon-btn" id="pReport" title="Report this game" hidden></button>
     <button class="icon-btn hide-sm" id="pTab" title="Open in new tab"><svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button>
     <span class="sep hide-sm"></span>
     <button class="icon-btn" id="pFull" title="Fullscreen"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
@@ -891,6 +897,7 @@
     apps: '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><path d="M17.5 14v7M14 17.5h7"/></svg>',
     saved: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>',
   };
+  ICONS.community = '<svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.4 3.5 5.2"/></svg>';
   const STAR = ICONS.favs;
 
   /* ---------- Cards ---------- */
@@ -917,7 +924,7 @@
       <div class="meta"><h3></h3><div class="sub"></div></div>`;
     el.querySelector('h3').textContent = g.name;
     el.querySelector('.ph').textContent = g.name.charAt(0).toUpperCase();
-    el.querySelector('.sub').textContent = g.app ? 'App' : ((cat && CATEGORY_LABELS[cat]) || 'Game');
+    el.querySelector('.sub').textContent = g.community ? g.sub : g.app ? 'App' : ((cat && CATEGORY_LABELS[cat]) || 'Game');
     if (BROKEN[g.id]) { el.classList.add('broken'); el.querySelector('.sub').textContent = '⚠ Doesn’t work'; el.title = BROKEN[g.id]; }
     const img = el.querySelector('img'); img.dataset.srcs = JSON.stringify(coverUrls(g)); imgObserver.observe(img);
     el.querySelector('.fav').onclick = e => { e.stopPropagation(); toggleFav(g.id); };
@@ -947,8 +954,9 @@
     if (c === 'recent') return recent.map(id => byId.get(id)).filter(Boolean).filter(matchQ);
     if (c === 'saved') return sorted([...games, ...apps].filter(g => savedIds.has(g.id)).filter(matchQ));
     if (c === 'apps') return sorted(apps.filter(matchQ));
-    let l = (c === 'all' || c === 'home' || c === 'settings' || c === 'ai') ? (state.q ? [...games, ...apps] : games)
-      : c === 'favs' ? [...games, ...apps].filter(g => favs.has(g.id))
+    if (c === 'community') return sorted(community.filter(matchQ));
+    let l = (c === 'all' || c === 'home' || c === 'settings' || c === 'ai') ? (state.q ? [...games, ...apps, ...community] : games)
+      : c === 'favs' ? [...games, ...apps, ...community].filter(g => favs.has(g.id))
       : c === 'featured' ? games.filter(g => g.featured)
       : games.filter(g => (g.special || []).includes(c));
     return sorted(l.filter(matchQ));
@@ -964,6 +972,7 @@
         ['ai', 'Globex AI', '', ICONS.ai],
         ['all', 'All games', games.length, ICONS.all],
         ['apps', 'Apps', apps.length, ICONS.apps],
+        ['community', 'Community games', community.length, ICONS.community],
         ['favs', 'Favorites', favs.size, ICONS.favs],
         ['recent', 'Recently played', recent.length, ICONS.recent],
         ['saved', 'Saved games', savedIds.size, ICONS.saved],
@@ -1149,6 +1158,7 @@
       const okGames = games.filter(g => !BROKEN[g.id]);
       addRow('Featured', okGames.filter(g => g.featured), 'featured');
       addRow('Apps', apps, 'apps');
+      addRow('Community games', community.slice(0, 15), 'community');
       addRow('Picks for today', dailyPicks(okGames.filter(g => !g.featured), 15, 7));
       addRow('Recently added', [...okGames].sort((a, b) => b.id - a.id).slice(0, 15));
       renderCategories();
@@ -1156,12 +1166,13 @@
     }
 
     const list = currentList();
-    const titles = { all: 'All games', apps: 'Apps', favs: 'Favorites', recent: 'Recently played', saved: 'Saved games' };
+    const titles = { all: 'All games', apps: 'Apps', community: 'Community games', favs: 'Favorites', recent: 'Recently played', saved: 'Saved games' };
     $('pageTitle').textContent = state.q ? 'Search' : titles[state.cat] || CATEGORY_LABELS[state.cat] || state.cat;
     $('pageSub').textContent = state.q
       ? `${list.length} result${list.length === 1 ? '' : 's'} for “${state.q}”`
       : `${list.length.toLocaleString()} ${state.cat === 'apps' ? 'app' : 'game'}${list.length === 1 ? '' : 's'}` + (state.cat === 'saved' && list.length ? ` · ${fmtSize(savedBytes())} · play these with no internet` : '');
     $('gridHead').hidden = true;
+    if (state.cat === 'community' && !state.q) { $('pageTitle').innerHTML = 'Community games <span class="ai-beta">BETA</span>'; renderCommunityHead(); }
     $('sort').disabled = state.cat === 'recent';
 
     const grid = $('grid'); grid.innerHTML = '';
@@ -1178,6 +1189,7 @@
         : state.cat === 'favs' ? ['No favorites yet', 'Select the star on any game to save it here.']
         : state.cat === 'recent' ? ['Nothing played yet', 'Games you open will appear here.']
         : state.cat === 'saved' ? ['No saved games yet', 'Open a game, start playing, then press the save button (↓) at the top to keep it for offline play.']
+        : state.cat === 'community' ? ['No community games yet', 'Press “Add a game” above to add the first one.']
         : ['No games', 'This category is empty.'];
       empty.innerHTML = `<div class="empty"><strong>${t}</strong>${s}</div>`;
     }
@@ -1288,7 +1300,7 @@
     a.textContent = g.author ? 'by ' + g.author : '';
     g.authorLink ? a.href = g.authorLink : a.removeAttribute('href');
     $('pFav').classList.toggle('on', favs.has(id));
-    updateSaveBtn();
+    updateSaveBtn(); commPlayerButtons(g);
     $('pBroken').hidden = !BROKEN[id]; $('pBroken').title = BROKEN[id] || '';
     if (BROKEN[id]) toast('Heads up: this game is known not to work. ' + BROKEN[id]);
     $('player').classList.add('open');
@@ -1299,8 +1311,19 @@
   }
 
   async function startFrame(g) {
-    const old = $('frame'); const frame = old.cloneNode(); old.replaceWith(frame);
+    const old = $('frame'); const frame = old.cloneNode(); frame.removeAttribute('sandbox'); frame.removeAttribute('src');
     const st = $('pStatus'); st.style.display = 'grid';
+    if (g.community) {
+      // Locked-down frame on the game's own website: it can't reach Globex's data.
+      frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-pointer-lock allow-forms allow-popups allow-modals allow-orientation-lock');
+      frame.setAttribute('referrerpolicy', 'no-referrer');
+      st.innerHTML = '<div class="spinner"></div><span>Loading game…</span>';
+      frame.onload = () => { if (current === g) st.style.display = 'none'; };
+      frame.src = g.url; old.replaceWith(frame);
+      setTimeout(() => { if (current === g && st.style.display !== 'none') st.innerHTML = '<span>Still loading… If it stays blank, this website doesn’t allow being opened inside Globex: press “Open in new tab” at the top.</span>'; }, 12000);
+      frame.focus(); return;
+    }
+    old.replaceWith(frame);
     st.innerHTML = '<div class="spinner"></div><span>Loading game…</span>';
     try {
       await loadInto(frame.contentWindow, g);
@@ -1327,6 +1350,7 @@
   $('pBack').onclick = () => closePlayer();
   $('pFav').onclick = () => current && toggleFav(current.id);
   $('pReload').onclick = () => current && startFrame(current);
+  $('pReport').onclick = () => current && current.community && commAction(current);
   $('pFull').onclick = () => {
     const s = $('stage');
     if (document.fullscreenElement) document.exitFullscreen();
@@ -1356,6 +1380,7 @@
   };
   $('pTab').onclick = async () => {
     if (!current) return;
+    if (current.community) { if (!window.open(current.url, '_blank', 'noopener')) toast('Pop-up blocked. Allow pop-ups to open games in a new tab.'); return; }
     const win = window.open('about:blank', '_blank');
     if (!win) return toast('Pop-up blocked. Allow pop-ups to open games in a new tab.');
     try { win.document.title = current.name; await loadInto(win, current); }
@@ -1421,7 +1446,7 @@
   function setLibrary(list) {
     ALL_BY_ID = new Map(list.map(g => [g.id, g]));
     games = list.filter(g => !HIDDEN.has(g.id)).map((g, i) => ({ ...g, order: i }));
-    byId = new Map([...games, ...apps].map(g => [g.id, g]));
+    byId = new Map([...games, ...apps, ...community].map(g => [g.id, g]));
     recent = recent.filter(id => byId.has(id));
   }
   const toApp = (id, name, url, cover) => ({
@@ -2709,6 +2734,176 @@
   const BAD_WORDS = /\b(f+u+c+k\w*|sh[i1]+t\w*|b[i1]tch\w*|cunts?|wank\w*|bollocks?|bastards?|sluts?|whores?|n[i1]gg\w*|fag(got)?s?|retard(ed|s)?|twats?|piss(ed)?|arse(hole)?s?|assholes?|dicks?|dickhead\w*|cocks?|puss(y|ies)|porn\w*|sex(y|ual)?|nudes?|naked|kys|kill (your ?self|urself)|rap(e|ed|ist))\b/i;
   const PERSONAL = /@\w|https?:|www\.|\.(com|net|org|co\.uk)\b|\b\d{3}[ -]?\d{3,4}[ -]?\d{3,4}\b|\b\d{1,4}\s+\w+\s+(street|st|road|rd|avenue|ave|lane|close|drive|way)\b|password|\b(my|mine|me|i|i'm|im)\b|snapchat|insta(gram)?|tiktok|discord|whatsapp|phone number|address/i;
   const deviceId = (() => { let d = store.get('device', ''); if (!d) { d = Math.random().toString(36).slice(2, 12); store.set('device', d); } return d; })();
+  /* =====================================================================
+     COMMUNITY GAMES (BETA) — games added by people, not from the catalog.
+     Three places they come from:
+       • "Picked by Globex": added by the admin, published with the site.
+       • Online: shared with everyone (only once online features are set up).
+       • This laptop: games someone added that only they can see.
+     They run in a locked-down frame on their own website, so a community
+     game can never read Globex's data (passwords, chats, admin key).
+     ===================================================================== */
+  const COMM_ONLINE = 300000, COMM_MINE = 800000, COMM_PICK = 900000;
+  const COMM_CATS = ['Action', 'Puzzle', 'Racing', 'Sports', 'Shooter', 'Strategy', 'Arcade', 'Platformer', 'Multiplayer', 'Other'];
+  const COMM_BLOCK = new Set((CONFIG.communityBlock || []).map(String));
+  const COMM_URL_OK = u => /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(\/[^\s]*)?$/i.test(u) && u.length <= 500;
+  let community = [], commOnline = store.get('community-cache', []), commMine = store.get('my-games', []);
+  const commReported = new Set(store.get('comm-reported', []));
+  const hueOf = t => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 360;
+  const svgSafe = t => t.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function commCover(name) {
+    const h = hueOf(name), words = name.toUpperCase().split(/\s+/), half = Math.ceil(words.length / 2);
+    return coverArt(svgSafe(words.slice(0, half).join(' ').slice(0, 16)), svgSafe(words.slice(half).join(' ').slice(0, 16)), `hsl(${h},60%,18%)`, `hsl(${(h + 40) % 360},70%,42%)`);
+  }
+  const commOk = r => r && typeof r.name === 'string' && r.name.trim().length >= 2 && typeof r.url === 'string' && COMM_URL_OK(r.url) && !BAD_WORDS.test(r.name + ' ' + (r.description || r.desc || ''));
+  function toComm(r, kind, base) {
+    const desc = r.description || r.desc || '', cat = COMM_CATS.includes(r.category || r.cat) ? (r.category || r.cat) : 'Other';
+    return { id: base + r.id, dbId: r.id, kind, name: r.name.trim(), community: 1, url: r.url, desc, ccat: cat, featured: kind === 'pick' ? 1 : 0,
+      sub: kind === 'mine' ? cat + ' · only on this laptop' : kind === 'pick' ? cat + ' · picked by Globex' : cat + ' · community',
+      cover: commCover(r.name), rawUrl: '', rawCover: '', author: kind === 'pick' ? 'Globex' : kind === 'mine' ? 'You' : 'the Globex community',
+      search: norm(r.name + ' ' + desc + ' ' + cat + ' community') };
+  }
+  function buildCommunity() {
+    const seen = new Set(), out = [];
+    const add = g => { const k = g.url.toLowerCase().replace(/\/$/, ''); if (seen.has(k)) return; seen.add(k); out.push(g); };
+    (CONFIG.community || []).filter(commOk).forEach(r => add(toComm(r, 'pick', COMM_PICK)));
+    commMine.filter(commOk).forEach(r => add(toComm(r, 'mine', COMM_MINE)));
+    if (SHARE) commOnline.filter(r => commOk(r) && (r.reports || 0) < 3 && !COMM_BLOCK.has(String(r.id)) && !commReported.has(r.id)).forEach(r => add(toComm(r, 'online', COMM_ONLINE)));
+    community.forEach(g => { if (byId.get(g.id) === g) byId.delete(g.id); });
+    community = out.map((g, i) => ({ ...g, order: i }));
+    community.forEach(g => byId.set(g.id, g));
+  }
+  buildCommunity();
+  const commRefresh = () => { buildCommunity(); renderNav(); if (state.cat === 'community' && !state.q && !current) render(); };
+  const dbHeaders = () => ({ apikey: SHARE.anon, Authorization: 'Bearer ' + SHARE.anon, 'Content-Type': 'application/json' });
+  const dbUrl = p => SHARE.url.replace(/\/$/, '') + '/rest/v1/' + p;
+  const COMM_SELECT = 'community_games?select=id,name,url,description,category,reports,created_at&order=id.desc&limit=500';
+  async function loadCommunity() {
+    if (!SHARE || navigator.onLine === false) return;
+    try {
+      const r = await fetch(dbUrl(COMM_SELECT), { headers: dbHeaders(), cache: 'no-store' });
+      if (!r.ok) return; const rows = await r.json(); if (!Array.isArray(rows)) return;
+      commOnline = rows; store.set('community-cache', rows); commRefresh();
+    } catch {}
+  }
+
+  // The "Add a game" form. Used by everyone, and by the admin to add for everyone.
+  function commForm({ title, intro, button, onAdd }) {
+    const ov = document.createElement('div'); ov.className = 'admin-login';
+    ov.innerHTML = `<form class="gate-card teach comm-form"><h1>${title}</h1><p>${intro}</p>
+      <input id="cName" maxlength="60" placeholder="Game name" autocomplete="off">
+      <input id="cUrl" maxlength="500" placeholder="https://… (the game’s link)" autocomplete="off" inputmode="url">
+      <input id="cDesc" maxlength="200" placeholder="Short description (optional)" autocomplete="off">
+      <select id="cCat">${COMM_CATS.map(c => `<option>${c}</option>`).join('')}</select>
+      <div class="gate-msg" id="cMsg"></div>
+      <div class="admin-row"><button type="button" class="btn" id="cCancel">Cancel</button><span class="grow"></span><button class="btn primary" id="cAdd">${button}</button></div></form>`;
+    const msg = t => { ov.querySelector('#cMsg').textContent = t; };
+    ov.querySelector('#cCancel').onclick = () => ov.remove();
+    ov.onclick = e => { if (e.target === ov) ov.remove(); };
+    ov.querySelector('form').onsubmit = async e => {
+      e.preventDefault();
+      const name = ov.querySelector('#cName').value.trim().replace(/\s+/g, ' '), url = ov.querySelector('#cUrl').value.trim(), description = ov.querySelector('#cDesc').value.trim(), category = ov.querySelector('#cCat').value;
+      if (name.length < 2) return msg('Give the game a name.');
+      if (!/^https:\/\//i.test(url)) return msg('The link must start with https:// (copy it from the address bar while the game is open).');
+      if (!COMM_URL_OK(url)) return msg('That link doesn’t look right. Copy it from the address bar while the game is open.');
+      if (BAD_WORDS.test(name + ' ' + description)) return msg('Let’s keep Globex friendly: please change the name or description.');
+      if (community.some(g => g.url.toLowerCase().replace(/\/$/, '') === url.toLowerCase().replace(/\/$/, ''))) return msg('That game is already in Community games.');
+      const btn = ov.querySelector('#cAdd'); btn.disabled = true; msg('Adding…');
+      try { await onAdd({ name, url, description, category }); ov.remove(); }
+      catch (er) { btn.disabled = false; msg(er.message === 'Failed to fetch' ? 'Couldn’t reach the community server (offline or blocked).' : er.message); }
+    };
+    document.body.appendChild(ov); ov.querySelector('#cName').focus();
+  }
+  function addGameForm() {
+    commForm({
+      title: 'Add a game <span class="ai-beta">BETA</span>',
+      intro: SHARE ? 'Share a game with everyone on Globex. Paste the game’s <b>https://</b> link and keep it OK for school: anything rude gets reported and removed.'
+                   : 'Add a game you like by pasting its <b>https://</b> link. For now it’s saved <b>on this laptop only</b>: sharing with everyone is still being built.',
+      button: 'Add game',
+      async onAdd({ name, url, description, category }) {
+        if (SHARE) {
+          const r = await fetch(dbUrl('community_games'), { method: 'POST', headers: { ...dbHeaders(), Prefer: 'return=minimal' }, body: JSON.stringify({ name, url, description: description || null, category, device: deviceId }) });
+          if (!r.ok) { const t = await r.text().catch(() => ''); throw new Error(/already/.test(t) ? 'That game is already in Community games.' : /slow down/.test(t) ? 'You’ve added a lot of games recently. Try again in an hour.' : /not allowed/.test(t) ? 'Let’s keep Globex friendly: please change the name or description.' : 'Couldn’t add it (the server said ' + r.status + ').'); }
+          await loadCommunity(); toast('Added! Everyone on Globex can play it now. 🎉');
+        } else {
+          const id = commMine.reduce((m, x) => Math.max(m, x.id), 0) + 1;
+          commMine = [{ id, name, url, description, category }, ...commMine].slice(0, 200); store.set('my-games', commMine);
+          buildCommunity(); toast('Added! It’s saved on this laptop.');
+        }
+        setCat('community');
+      },
+    });
+  }
+  // Player button: report (online games) or remove (games on this laptop).
+  async function commAction(g) {
+    if (g.kind === 'mine') {
+      if (!confirm(`Remove “${g.name}” from this laptop?`)) return;
+      commMine = commMine.filter(x => x.id !== g.dbId); store.set('my-games', commMine);
+      closePlayer(); commRefresh(); return toast('Removed.');
+    }
+    if (g.kind !== 'online') return;
+    if (!confirm(`Report “${g.name}”? Use this for games that are rude, scary, broken or not OK for school. It’s hidden for you now, and for everyone once 3 people report it.`)) return;
+    commReported.add(g.dbId); store.set('comm-reported', [...commReported]);
+    try { await fetch(dbUrl('rpc/report_community_game'), { method: 'POST', headers: dbHeaders(), body: JSON.stringify({ gid: g.dbId, dev: deviceId }) }); } catch {}
+    closePlayer(); commRefresh(); toast('Thanks for reporting. It’s hidden now.');
+  }
+  function commPlayerButtons(g) {
+    const b = $('pReport'), isC = !!(g && g.community);
+    $('pSave').hidden = isC;
+    b.hidden = !isC || g.kind === 'pick';
+    if (isC) { b.title = g.kind === 'mine' ? 'Remove from this laptop' : 'Report this game'; b.innerHTML = g.kind === 'mine' ? COMM_ICON_DEL : COMM_ICON_FLAG; }
+  }
+  const COMM_ICON_FLAG = '<svg class="i" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>';
+  const COMM_ICON_DEL = '<svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
+  function renderCommunityHead() {
+    const head = document.createElement('div'); head.className = 'comm-head';
+    head.innerHTML = `<div><strong>Games added by people who use Globex <span class="ai-beta">BETA</span></strong><span>${SHARE
+      ? 'Anyone can add a game for everyone. They open from their own websites. Use 🚩 in the player to report anything that isn’t OK.'
+      : 'Add your own games with a link. Right now they’re saved on your laptop only: sharing with everyone is still being built.'}</span></div><button class="btn primary" id="cOpen">＋ Add a game</button>`;
+    $('rows').appendChild(head);
+    head.querySelector('#cOpen').onclick = addGameForm;
+  }
+
+  // Admin → Community tab
+  function adminCommunity(body, cfg) {
+    const picks = cfg.community || [], code = store.get('admin-db-code', '');
+    body.innerHTML = `<div class="set-card admin-card"><p><b>Add games for everyone</b> <span class="ai-beta">BETA</span><br>Games you add here show in <b>Community games</b> for everyone (marked “picked by Globex”) after you press <b>Publish</b>. No sign-up needed.</p>
+        <div class="admin-actions"><button class="btn primary" id="adCAdd">＋ Add a game for everyone</button></div>
+        <div class="admin-games" id="adCPicks">${picks.map(p => `<div class="admin-game"><div class="nm"><b></b> <small></small></div><a class="chip-btn" target="_blank" rel="noopener noreferrer">Open</a><button class="chip-btn" data-pick="${p.id}">Delete</button></div>`).join('') || '<small>None added yet.</small>'}</div></div>
+      <div class="set-card admin-card" style="margin-top:16px"><p><b>Games people added</b> ${SHARE ? '<span class="chip-btn on">✓ Shared online</span>' : '<span class="chip-btn">On their laptop only</span>'}<br>${SHARE
+        ? 'Everything people add is listed here. Rude names are blocked automatically and games with 3 reports are hidden. <b>Delete</b> removes a game for everyone.'
+        : 'Online features are off, so games people add stay on their own laptop and can’t be seen here. If you ever want people to share games with everyone, set up <b>Online features</b> in the Orbit tab (it’s optional).'}</p>
+        ${SHARE && !code ? '<div class="admin-note warn">This laptop doesn’t have the database admin code (it’s made when you copy the setup script in the Orbit tab). Delete will hide games for everyone when you Publish instead.</div>' : ''}
+        <div class="admin-games" id="adCOnline">${SHARE ? '<small>Loading…</small>' : ''}</div></div>`;
+    body.querySelectorAll('#adCPicks .admin-game').forEach((el, i) => { const p = picks[i]; el.querySelector('b').textContent = p.name; el.querySelector('small').textContent = p.url; el.querySelector('a').href = p.url; });
+    body.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { const p = picks.find(x => String(x.id) === b.dataset.pick); if (!confirm(`Delete “${p.name}”?`)) return;
+      cfg.community = picks.filter(x => x !== p); setCfg(cfg); toast('Deleted. Press Publish to remove it for everyone.'); renderAdminAgain(); });
+    body.querySelector('#adCAdd').onclick = () => commForm({ title: 'Add a game for everyone', intro: 'It appears in Community games for everyone after you press <b>Publish</b>.', button: 'Add',
+      async onAdd({ name, url, description, category }) {
+        if (picks.some(p => p.url.toLowerCase() === url.toLowerCase())) throw new Error('You already added that one.');
+        const id = picks.reduce((m, x) => Math.max(m, x.id), 0) + 1;
+        cfg.community = [...picks, { id, name, url, desc: description, cat: category }]; setCfg(cfg); toast('Added. Press Publish to send it to everyone.'); renderAdminAgain();
+      } });
+    if (SHARE) adminCommunityOnline(body.querySelector('#adCOnline'), cfg, code);
+  }
+  async function adminCommunityOnline(box, cfg, code) {
+    let rows;
+    try { const r = await fetch(dbUrl(COMM_SELECT), { headers: dbHeaders(), cache: 'no-store' }); rows = await r.json(); if (!Array.isArray(rows)) throw 0; }
+    catch { box.innerHTML = '<small>Couldn’t reach the community server from here.</small>'; return; }
+    const blocked = new Set((cfg.communityBlock || []).map(String));
+    box.innerHTML = rows.map(x => `<div class="admin-game"><div class="nm"><b></b> <small></small></div>
+        <small class="${x.reports >= 3 ? 'warn-t' : ''}">${x.reports ? '🚩 ' + x.reports : ''}${blocked.has(String(x.id)) ? ' hidden' : ''}</small>
+        <a class="chip-btn" target="_blank" rel="noopener noreferrer">Open</a><button class="chip-btn" data-del="${x.id}">Delete</button></div>`).join('') || '<small>Nobody has added a game yet.</small>';
+    box.querySelectorAll('.admin-game').forEach((el, i) => { const x = rows[i]; el.querySelector('b').textContent = x.name; el.querySelector('small').textContent = x.url + (x.description ? ' · ' + x.description : '') + ' · ' + new Date(x.created_at).toLocaleDateString(); el.querySelector('a').href = COMM_URL_OK(x.url) ? x.url : '#'; });
+    box.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+      const id = +b.dataset.del, x = rows.find(r => r.id === id); if (!confirm(`Delete “${x.name}” for everyone?`)) return;
+      let ok = false;
+      if (code) { try { const r = await fetch(dbUrl('rpc/admin_delete'), { method: 'POST', headers: dbHeaders(), body: JSON.stringify({ kind: 'game', gid: id, code }) }); ok = r.ok && (await r.json()) === true; } catch {} }
+      if (ok) { toast('Deleted for everyone.'); loadCommunity(); adminCommunityOnline(box, cfg, code); return; }
+      cfg.communityBlock = [...new Set([...(cfg.communityBlock || []).map(String), String(id)])]; setCfg(cfg); COMM_BLOCK.add(String(id)); commRefresh();
+      toast('It will be hidden for everyone when you Publish.'); renderAdminAgain();
+    });
+  }
   brain.shared = store.get('brain-shared', []);                 // rows from the database
   brain.sharedOk = store.get('brain-shared-ok', {});            // id -> 'ok' (verified here) | 'bad' (dropped)
   const saveShared = () => { store.set('brain-shared', brain.shared.slice(0, 2000)); store.set('brain-shared-ok', brain.sharedOk); };
@@ -2915,6 +3110,8 @@
     setInterval(() => autoUpdate().catch(() => {}), 30 * 60e3);
     setTimeout(() => aiAuto().catch(() => {}), 20000);
     setTimeout(() => orbitSyncShared().catch(() => {}), 5000);
+    setTimeout(() => loadCommunity(), 2500);
+    setInterval(() => loadCommunity(), 10 * 60e3);
     setInterval(() => orbitSyncShared().catch(() => {}), 20 * 60e3);
     setInterval(() => aiAuto().catch(() => {}), 10 * 60e3);
     window.addEventListener('online', () => { autoUpdate().catch(() => {}); ai.bgTried = 0; aiAuto().catch(() => {}); });
@@ -2932,7 +3129,13 @@
   const adminToken = () => store.get('admin-token', '');
   const b64ToText = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, '')), c => c.charCodeAt(0)));
   const textToB64 = t => { const u = new TextEncoder().encode(t); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
-  const ORBIT_SQL = "-- Globex: shared learning for Orbit. Paste into Supabase \u2192 SQL Editor \u2192 Run.\ncreate table if not exists orbit_shared (\n  id bigint generated always as identity primary key,\n  q text not null check (char_length(q) between 3 and 200),\n  a text not null check (char_length(a) between 1 and 300),\n  checked text not null default 'unchecked' check (checked in ('agrees', 'unchecked')),\n  device text check (char_length(device) <= 40),\n  created_at timestamptz default now()\n);\nalter table orbit_shared enable row level security;\ndrop policy if exists \"anyone can share\" on orbit_shared;\ndrop policy if exists \"anyone can read\" on orbit_shared;\ncreate policy \"anyone can share\" on orbit_shared for insert to anon with check (true);\ncreate policy \"anyone can read\" on orbit_shared for select to anon using (true);\n-- The database itself refuses rude words, links and personal details.\ncreate or replace function orbit_filter() returns trigger language plpgsql as $$\nbegin\n  if (new.q || ' ' || new.a) ~* '(fuck|shit|bitch|cunt|wank|bollock|bastard|slut|whore|nigg|faggot|retard|twat|asshole|dickhead|porn|nude|naked|\\mkys\\M|kill yourself|\\mrape|https?:|www\\.|@[a-z0-9_]|password|snapchat|instagram|tiktok|discord|whatsapp)' then\n    raise exception 'not allowed';\n  end if;\n  -- one laptop can't flood the list: max 30 shares per hour each\n  if (select count(*) from orbit_shared where device = new.device and created_at > now() - interval '1 hour') >= 30 then\n    raise exception 'slow down';\n  end if;\n  return new;\nend $$;\ndrop trigger if exists orbit_filter on orbit_shared;\ncreate trigger orbit_filter before insert on orbit_shared for each row execute function orbit_filter();\n";
+  const ORBIT_SQL = "-- Globex online features (Orbit shared learning + community games). Paste into Supabase \u2192 SQL Editor \u2192 Run.\ncreate table if not exists orbit_shared (\n  id bigint generated always as identity primary key,\n  q text not null check (char_length(q) between 3 and 200),\n  a text not null check (char_length(a) between 1 and 300),\n  checked text not null default 'unchecked' check (checked in ('agrees', 'unchecked')),\n  device text check (char_length(device) <= 40),\n  created_at timestamptz default now()\n);\nalter table orbit_shared enable row level security;\ndrop policy if exists \"anyone can share\" on orbit_shared;\ndrop policy if exists \"anyone can read\" on orbit_shared;\ncreate policy \"anyone can share\" on orbit_shared for insert to anon with check (true);\ncreate policy \"anyone can read\" on orbit_shared for select to anon using (true);\n-- The database itself refuses rude words, links and personal details.\ncreate or replace function orbit_filter() returns trigger language plpgsql as $$\nbegin\n  if (new.q || ' ' || new.a) ~* '(fuck|shit|bitch|cunt|wank|bollock|bastard|slut|whore|nigg|faggot|retard|twat|asshole|dickhead|porn|nude|naked|\\mkys\\M|kill yourself|\\mrape|https?:|www\\.|@[a-z0-9_]|password|snapchat|instagram|tiktok|discord|whatsapp)' then\n    raise exception 'not allowed';\n  end if;\n  -- one laptop can't flood the list: max 30 shares per hour each\n  if (select count(*) from orbit_shared where device = new.device and created_at > now() - interval '1 hour') >= 30 then\n    raise exception 'slow down';\n  end if;\n  return new;\nend $$;\ndrop trigger if exists orbit_filter on orbit_shared;\ncreate trigger orbit_filter before insert on orbit_shared for each row execute function orbit_filter();\n\n-- ===================== Community games =====================\ncreate table if not exists community_games (\n  id bigint generated always as identity primary key,\n  name text not null check (char_length(name) between 2 and 60),\n  url text not null check (url ~ '^https://[^\\s]{4,500}$'),\n  description text check (char_length(description) <= 200),\n  category text check (char_length(category) <= 30),\n  device text check (char_length(device) <= 40),\n  reports int not null default 0,\n  created_at timestamptz default now()\n);\ncreate table if not exists community_reports (game_id bigint, device text, primary key (game_id, device));\nalter table community_games enable row level security;\nalter table community_reports enable row level security;\ndrop policy if exists \"anyone can add\" on community_games;\ndrop policy if exists \"anyone can see\" on community_games;\ncreate policy \"anyone can add\" on community_games for insert to anon with check (reports = 0);\ncreate policy \"anyone can see\" on community_games for select to anon using (true);\n-- Rude names, duplicate links and flooding are refused by the database itself.\ncreate or replace function community_filter() returns trigger language plpgsql as $$\nbegin\n  if (new.name || ' ' || coalesce(new.description, '')) ~* '(fuck|shit|bitch|cunt|wank|bollock|bastard|slut|whore|nigg|faggot|retard|twat|asshole|dickhead|porn|nude|naked|\\mkys\\M|kill yourself|\\mrape|hentai|onlyfans|casino|gambling)' then\n    raise exception 'not allowed';\n  end if;\n  if exists (select 1 from community_games where lower(url) = lower(new.url)) then raise exception 'already added'; end if;\n  if (select count(*) from community_games where device = new.device and created_at > now() - interval '1 hour') >= 5 then raise exception 'slow down'; end if;\n  return new;\nend $$;\ndrop trigger if exists community_filter on community_games;\ncreate trigger community_filter before insert on community_games for each row execute function community_filter();\n-- Reporting: each laptop counts once; 3 reports hide a game for everyone.\ncreate or replace function report_community_game(gid bigint, dev text) returns void language plpgsql security definer set search_path = public as $$\nbegin\n  insert into community_reports values (gid, left(dev, 40)) on conflict do nothing;\n  update community_games set reports = (select count(*) from community_reports where game_id = gid) where id = gid;\nend $$;\ngrant execute on function report_community_game(bigint, text) to anon;\n-- Deleting: only with the admin code (made by your admin panel, kept on your laptop).\ncreate or replace function admin_delete(kind text, gid bigint, code text) returns boolean language plpgsql security definer set search_path = public as $$\nbegin\n  if code is null or code <> '__ADMIN_CODE__' then return false; end if;\n  if kind = 'game' then delete from community_games where id = gid; delete from community_reports where game_id = gid;\n  elsif kind = 'answer' then delete from orbit_shared where id = gid; end if;\n  return true;\nend $$;\ngrant execute on function admin_delete(text, bigint, text) to anon;\n";
+  // Each admin laptop makes a secret code that lets it delete community games.
+  function orbitSqlWithCode() {
+    let c = store.get('admin-db-code', '');
+    if (!c) { const a = new Uint8Array(18); crypto.getRandomValues(a); c = [...a].map(b => b.toString(16).padStart(2, '0')).join(''); store.set('admin-db-code', c); }
+    return ORBIT_SQL.replace('__ADMIN_CODE__', c);
+  }
   const atobSafe = t => { try { return atob(t.replace(/-/g, '+').replace(/_/g, '/')); } catch { return ''; } };
   function adminDownloadText(text, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
   const escHtml = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -3009,7 +3212,7 @@
     if (!adminOK()) { wrap.innerHTML = '<div class="empty"><strong>Admin only</strong>Open it from Settings → About.</div>'; $('rows').appendChild(wrap); return; }
     if (!admin.src && !admin.loading) adminLoad();
     const tok = adminToken();
-    const tabs = [['announce', 'Announcement'], ['passwords', 'Passwords'], ['games', 'Games'], ['orbit', 'Orbit'], ['code', 'Site code'], ['github', 'GitHub key']];
+    const tabs = [['announce', 'Announcement'], ['passwords', 'Passwords'], ['games', 'Games'], ['community', 'Community'], ['orbit', 'Orbit'], ['code', 'Site code'], ['github', 'GitHub key']];
     wrap.innerHTML = `
       <div class="admin-bar">
         <div class="seg">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${admin.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
@@ -3072,6 +3275,8 @@
         else { cfg.hidden = cfg.hidden || []; cfg.hidden = cfg.hidden.includes(id) ? cfg.hidden.filter(x => x !== id) : [...cfg.hidden, id]; }
         setCfg(cfg); renderAdminAgain();
       });
+    } else if (admin.tab === 'community') {
+      adminCommunity(body, cfg);
     } else if (admin.tab === 'orbit') {
       const kn = cfg.knowledge || [], sh = cfg.sharing || {};
       body.innerHTML = `<div class="set-card admin-card"><p><b>Train Orbit for everyone.</b> Add knowledge here (rules, guides, facts about Globex or anything) and press <b>Publish</b>. Every Orbit will use it to answer questions.</p>
@@ -3079,22 +3284,22 @@
         <label>Knowledge</label><textarea id="adKX" rows="6" placeholder="Write or paste what Orbit should know…"></textarea>
         <div class="admin-actions"><button class="btn primary" id="adKAdd">Add to Orbit</button></div>
         <div class="admin-games">${kn.map((k, i) => `<div class="admin-game"><span class="nm"></span><small>${Math.ceil(k.text.length / 100) / 10} KB</small><button class="chip-btn" data-k="${i}">Remove</button></div>`).join('') || '<small>Nothing added yet.</small>'}</div></div>
-        <div class="set-card admin-card" style="margin-top:16px"><p><b>Shared learning</b> ${sh.url ? '<span class="chip-btn on">✓ On</span>' : '<span class="chip-btn">Off</span>'}<br>When anyone teaches Orbit something, every Orbit can learn it. It’s automatic: answers are only shared if they’re appropriate and Orbit’s sources confirm them (or 3 different people taught the same answer). Personal things (“my dog is…”) are never shared.</p>
-        ${sh.url ? '' : `<ol><li>Make a free account at <b>supabase.com</b> and create a <b>New project</b>.</li><li>Open <b>SQL Editor</b>, paste the setup script (button below) and press <b>Run</b>.</li><li>Open <b>Project Settings → API</b>. Copy the <b>Project URL</b> and the <b>anon public</b> key into the boxes, then press <b>Publish</b>.</li></ol>`}
+        <div class="set-card admin-card" style="margin-top:16px"><p><b>Online features</b> <small>(optional)</small> ${sh.url ? '<span class="chip-btn on">✓ On</span>' : '<span class="chip-btn">Off</span>'}<br>Switches on two things: <b>community games</b> people add show for everyone, and when anyone teaches Orbit something, every Orbit can learn it. It’s automatic: answers are only shared if they’re appropriate and Orbit’s sources confirm them (or 3 different people taught the same answer). Personal things (“my dog is…”) are never shared.</p>
+        ${sh.url ? '' : `<ol><li>Go to <b>supabase.com</b>, press <b>Continue with GitHub</b> (no new password) and create a <b>New project</b>.</li><li>Open <b>SQL Editor</b>, paste the setup script (button below) and press <b>Run</b>.</li><li>Open <b>Project Settings → API</b>. Copy the <b>Project URL</b> and the <b>anon public</b> key into the boxes, then press <b>Publish</b>.</li></ol>`}
         <div class="admin-actions"><button class="btn" id="adSql">Copy setup script</button></div>
         <label>Project URL</label><input id="adSU" type="text" placeholder="https://xxxx.supabase.co" autocomplete="off">
         <label>anon public key</label><input id="adSK" type="text" placeholder="eyJ…" autocomplete="off">
-        <small>This key is meant to be public: it can only add shared answers and read them. Never paste the “service_role” key here.</small>
+        <small>This key is meant to be public: it can only add shared answers and games, and read them. Never paste the “service_role” key here.</small>
         <div class="admin-actions"><button class="btn primary" id="adSSave">Save</button>${sh.url ? '<button class="btn" id="adSOff">Turn off</button><button class="btn" id="adSList">See shared answers</button>' : ''}</div>
         <div class="admin-games" id="adShared"></div></div>`;
       body.querySelector('#adSU').value = sh.url || ''; body.querySelector('#adSK').value = sh.anon || '';
-      body.querySelector('#adSql').onclick = () => navigator.clipboard.writeText(ORBIT_SQL).then(() => toast('Setup script copied. Paste it in Supabase → SQL Editor.'), () => { adminDownloadText(ORBIT_SQL, 'orbit-setup.sql'); });
+      body.querySelector('#adSql').onclick = () => { const sql = orbitSqlWithCode(); navigator.clipboard.writeText(sql).then(() => toast('Setup script copied. Paste it in Supabase → SQL Editor.'), () => { adminDownloadText(sql, 'globex-setup.sql'); }); };
       body.querySelector('#adSSave').onclick = () => { const url = body.querySelector('#adSU').value.trim().replace(/\/$/, ''), anon = body.querySelector('#adSK').value.trim();
         if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)) return toast('The Project URL should look like https://xxxx.supabase.co');
         if (!/^eyJ|^sb_publishable_/.test(anon)) return toast('That doesn’t look like the anon public key.');
         if (/service_role/.test(atobSafe(anon.split('.')[1] || ''))) return toast('That’s the service_role key: don’t use it here! Use the anon public key.');
-        cfg.sharing = { url, anon }; setCfg(cfg); toast('Saved. Press Publish to switch shared learning on for everyone.'); renderAdminAgain(); };
-      const off = body.querySelector('#adSOff'); if (off) off.onclick = () => { delete cfg.sharing; setCfg(cfg); toast('Shared learning will be off after you Publish.'); renderAdminAgain(); };
+        cfg.sharing = { url, anon }; setCfg(cfg); toast('Saved. Press Publish to switch online features on for everyone.'); renderAdminAgain(); };
+      const off = body.querySelector('#adSOff'); if (off) off.onclick = () => { delete cfg.sharing; setCfg(cfg); toast('Online features will be off after you Publish.'); renderAdminAgain(); };
       const ls = body.querySelector('#adSList'); if (ls) ls.onclick = async () => {
         const box = body.querySelector('#adShared'); box.innerHTML = '<small>Loading…</small>';
         try { const r = await fetch(sh.url + '/rest/v1/orbit_shared?select=id,q,a,checked,device&order=id.desc&limit=100', { headers: { apikey: sh.anon, Authorization: 'Bearer ' + sh.anon } });
