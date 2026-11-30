@@ -5,7 +5,7 @@
 <!-- Keep this line: the Globex launcher checks for it before using a download. -->
 <meta name="globex" content="site">
 <!-- Version: the launcher always picks the newest copy it can reach. Raise this number with every update. -->
-<meta name="globex-version" content="202611302000">
+<meta name="globex-version" content="202611302100">
 <!-- Optional extra addresses for this file (space-separated). The launcher remembers them and tries them first next time. -->
 <meta name="globex-mirrors" content="">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -927,7 +927,7 @@
   const bootMsg = t => { const m = $('bootMsg'); if (m) m.textContent = t; };
   function bootDone() {
     const b = $('boot'); if (!b || b.dataset.done) return; b.dataset.done = '1';
-    setTimeout(() => { b.classList.add('gone'); setTimeout(() => b.remove(), 450); }, Math.max(0, 650 - (performance.now() - BOOT_T0)));
+    setTimeout(() => { b.classList.add('gone'); setTimeout(() => b.remove(), 450); }, Math.max(0, 1800 - (performance.now() - BOOT_T0)));
   }
   setTimeout(bootDone, 7000);   // never stay on the start screen
 
@@ -2343,7 +2343,14 @@
     el.innerHTML = aiMd(reply.content); el.classList.add('ai-cursor');
     const sc = $('aiScroll'); if (sc && sc.scrollHeight - sc.scrollTop - sc.clientHeight < 160) sc.scrollTop = sc.scrollHeight;
   }
-  const renderAIAgain = () => { if (state.cat === 'ai' && !state.q) render(); };
+  // Redraw the AI page without jumping back to the top (keeps where you scrolled to).
+  const renderAIAgain = () => {
+    if (state.cat !== 'ai' || state.q) return;
+    const old = document.querySelector('.ai-setup'), top = old ? old.scrollTop : 0, wy = scrollY;
+    render();
+    const now = document.querySelector('.ai-setup'); if (old && now) now.scrollTop = top;
+    if (Math.abs(scrollY - wy) > 1) scrollTo(0, wy);
+  };
 
   function renderAI() {
     const wrap = document.createElement('div'); wrap.className = 'ai' + (ai.sideOpen ? ' show-side' : '');
