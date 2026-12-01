@@ -5,7 +5,7 @@
 <!-- Keep this line: the Globex launcher checks for it before using a download. -->
 <meta name="globex" content="site">
 <!-- Version: the launcher always picks the newest copy it can reach. Raise this number with every update. -->
-<meta name="globex-version" content="202612011400">
+<meta name="globex-version" content="202612021100">
 <!-- Optional extra addresses for this file (space-separated). The launcher remembers them and tries them first next time. -->
 <meta name="globex-mirrors" content="">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -51,6 +51,48 @@
     --border: #22304f; --border-strong: #2e3f63; --text-2: #a3adc8; --text-3: #6f7a99;
     --topbar: rgba(11,16,32,.88); --hairline: rgba(255,255,255,.05);
   }
+  :root[data-theme="ocean"] {
+    --bg: #04161f; --surface: #08202b; --surface-2: #0d2a37; --surface-3: #133545;
+    --border: #18394a; --border-strong: #22495d; --text-2: #9fc0cc; --text-3: #628694;
+    --topbar: rgba(4,22,31,.86); --hairline: rgba(255,255,255,.05);
+  }
+  :root[data-theme="forest"] {
+    --bg: #08130d; --surface: #0d1c13; --surface-2: #13261a; --surface-3: #1a3122;
+    --border: #1f3727; --border-strong: #2a4834; --text-2: #a7c2ae; --text-3: #6b8a73;
+    --topbar: rgba(8,19,13,.86); --hairline: rgba(255,255,255,.05);
+  }
+  :root[data-theme="sunset"] {
+    --bg: #170c14; --surface: #20111b; --surface-2: #2a1623; --surface-3: #351c2c;
+    --border: #3b2030; --border-strong: #4d2b3f; --text-2: #d2a9bd; --text-3: #946b80;
+    --topbar: rgba(23,12,20,.86); --hairline: rgba(255,255,255,.05);
+  }
+  :root[data-theme="mocha"] {
+    --bg: #15110e; --surface: #1d1814; --surface-2: #26201a; --surface-3: #302820;
+    --border: #352c24; --border-strong: #46392d; --text-2: #c4b4a3; --text-3: #8a7a6a;
+    --topbar: rgba(21,17,14,.86); --hairline: rgba(255,255,255,.05);
+  }
+  :root[data-theme="candy"] {
+    --bg: #fff3f8; --surface: #ffffff; --surface-2: #fde4ef; --surface-3: #f9d3e3;
+    --border: #f6d4e3; --border-strong: #eab8cd; --text: #2a1020; --text-2: #6d4459; --text-3: #a07a8c;
+    --topbar: rgba(255,243,248,.88); --hairline: rgba(0,0,0,.06);
+  }
+  /* ----- Appearance: wallpaper ----- */
+  #wall { position: fixed; inset: 0; z-index: -1; display: none; background: #000 center / cover no-repeat; }
+  #wall::after { content: ""; position: absolute; inset: 0; background: var(--bg); opacity: var(--wall-dim, .55); }
+  :root.has-wall #wall { display: block; }
+  :root.has-wall, :root.has-wall body { background: transparent; }
+  :root.has-wall aside { background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  :root.wall-blur #wall { filter: blur(8px); transform: scale(1.06); }
+  .theme-grid, .wall-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; width: 100%; }
+  .theme-tile, .wall-tile { position: relative; height: 66px; border-radius: 12px; border: 2px solid var(--border); overflow: hidden; text-align: left; padding: 0; background-size: cover; background-position: center; cursor: pointer; }
+  .theme-tile.on, .wall-tile.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .theme-tile i { position: absolute; left: 8px; right: 8px; height: 8px; border-radius: 4px; }
+  .theme-tile i:nth-of-type(1) { top: 10px; width: 50%; } .theme-tile i:nth-of-type(2) { top: 24px; width: 70%; opacity: .7; } .theme-tile i:nth-of-type(3) { top: 10px; left: auto; right: 8px; width: 16px; }
+  .theme-tile span, .wall-tile span { position: absolute; left: 8px; bottom: 6px; font-size: 11.5px; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,.6); color: #fff; }
+  .wall-tile.none { background: var(--surface-2); } .wall-tile.none span, .wall-tile.add span { text-shadow: none; color: var(--text-2); }
+  .wall-tile.add { background: var(--surface-2); display: grid; place-items: center; font-size: 22px; color: var(--text-3); }
+  .set-row.wide { flex-direction: column; align-items: stretch; gap: 12px; }
+  .set-row input[type=range] { width: 180px; accent-color: var(--accent); }
   /* ----- Appearance: card size, labels, motion ----- */
   :root[data-size="small"] { --card-min: 140px; }
   :root[data-size="large"] { --card-min: 240px; }
@@ -581,6 +623,7 @@
 </style>
 </head>
 <body>
+<div id="wall" aria-hidden="true"></div>
 <div id="boot" aria-hidden="true"><div class="boot-mark"><div class="ring"></div><div class="core"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c-3.2 2.6-3.2 14.4 0 17M12 3.5c3.2 2.6 3.2 14.4 0 17"/></svg></div></div>
   <div class="boot-name">Globex</div><div class="boot-bar"><i></i></div><div class="boot-msg" id="bootMsg">Starting up…</div></div>
 
@@ -693,7 +736,8 @@
      then commit. Everyone is asked for the new password within ~5 minutes.
      (Don't use the ' character in the password.)
      ===================================================================== */
-  const PASSWORD = 'gl0b3x';
+  // The site password is stored only as a scrambled fingerprint (change it in Admin → Passwords).
+  const PASSWORD_HASH = 'pbkdf2$100000$ddpFdakT/QexIwTkaFd86A==$BHz5KROllyZiRdxSij5J8IRCDL90/67MvY+bZDz1gnk=';
   // Admin panel password, stored scrambled. Change it in the admin panel.
   const ADMIN_HASH = 'pbkdf2$600000$QBBoawBfEKYqAUUZBWp28w==$yQ+LHcHgyrjeSSBdWwyXScyVvjtyIngxzMMLTaTO2MU=';
 
@@ -788,7 +832,39 @@
     blue:   ['#5b8cff', '#7aa2ff'], purple: ['#8b5cf6', '#a78bfa'], green: ['#10b981', '#34d399'],
     orange: ['#f97316', '#fb923c'], pink:   ['#ec4899', '#f472b6'], red:    ['#ef4444', '#f87171'],
   };
-  const LOOK_DEFAULTS = { theme: 'dark', accent: 'blue', size: 'medium', labels: 'on', motion: 'on', autoAI: 'on' };
+  const LOOK_DEFAULTS = { theme: 'dark', accent: 'blue', size: 'medium', labels: 'on', motion: 'on', autoAI: 'on', wall: 'none', wallDim: 55, wallBlur: 'off' };
+  const THEMES = [['dark', 'Dark', '#0b0b0d', '#17171b'], ['light', 'Light', '#f6f6f7', '#e2e2e6'], ['oled', 'Black', '#000', '#121212'], ['midnight', 'Midnight', '#0b1020', '#1d2944'],
+    ['ocean', 'Ocean', '#04161f', '#133545'], ['forest', 'Forest', '#08130d', '#1a3122'], ['sunset', 'Sunset', '#170c14', '#351c2c'], ['mocha', 'Mocha', '#15110e', '#302820'], ['candy', 'Candy', '#fff3f8', '#f9d3e3']];
+  // Built-in wallpapers (drawn by the browser, so they cost nothing to download).
+  const WALLS = {
+    aurora: 'radial-gradient(60% 50% at 20% 20%, #22d3ee88, transparent 70%), radial-gradient(50% 60% at 80% 30%, #a78bfa99, transparent 70%), radial-gradient(70% 60% at 50% 100%, #34d39977, transparent 70%), #050816',
+    galaxy: 'radial-gradient(1px 1px at 20% 30%, #fff, transparent), radial-gradient(1px 1px at 70% 60%, #fff, transparent), radial-gradient(1.5px 1.5px at 40% 80%, #fff, transparent), radial-gradient(1px 1px at 85% 15%, #fff, transparent), radial-gradient(1px 1px at 10% 75%, #fff, transparent), radial-gradient(60% 50% at 70% 40%, #7c3aed66, transparent 70%), radial-gradient(50% 40% at 25% 65%, #db277755, transparent 70%), #05030d',
+    sunset: 'linear-gradient(180deg, #1e1b4b 0%, #7c2d72 45%, #f97316 80%, #fde047 100%)',
+    ocean: 'radial-gradient(80% 60% at 50% 0%, #0ea5e955, transparent 70%), linear-gradient(180deg, #031525, #062a43 60%, #0b4f6c)',
+    mint: 'radial-gradient(60% 60% at 0% 0%, #34d39988, transparent 70%), radial-gradient(60% 60% at 100% 100%, #22d3ee77, transparent 70%), #04140f',
+    candy: 'radial-gradient(60% 60% at 10% 10%, #f472b6aa, transparent 70%), radial-gradient(60% 60% at 90% 80%, #a78bfaaa, transparent 70%), #fdf2f8',
+    neon: 'linear-gradient(rgba(236,72,153,.35) 1px, transparent 1px) 0 0 / 40px 40px, linear-gradient(90deg, rgba(56,189,248,.35) 1px, transparent 1px) 0 0 / 40px 40px, linear-gradient(180deg, #0b0221, #2a0845)',
+  };
+  let wallUrl = null;
+  async function applyWall() {
+    const r = document.documentElement, el = document.getElementById('wall'); if (!el) return;
+    r.classList.toggle('has-wall', look.wall !== 'none'); r.classList.toggle('wall-blur', look.wallBlur === 'on');
+    r.style.setProperty('--wall-dim', (Math.min(90, Math.max(0, +look.wallDim || 0)) / 100).toFixed(2));
+    if (look.wall === 'custom') {
+      const b = await offline.file('wallpaper').catch(() => null);
+      if (!b) { look.wall = 'none'; r.classList.remove('has-wall'); return; }
+      if (wallUrl) URL.revokeObjectURL(wallUrl); wallUrl = URL.createObjectURL(b); el.style.background = `#000 url("${wallUrl}") center / cover no-repeat`;
+    } else el.style.background = WALLS[look.wall] || '';
+  }
+  // Your own picture: shrunk to screen size and saved in this browser.
+  async function setWallpaperFile(file) {
+    try {
+      const bmp = await createImageBitmap(file), sc = Math.min(1, 2200 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      const blob = await new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('encode')), 'image/jpeg', 0.86));
+      await offline.putFile('wallpaper', blob); look.wall = 'custom'; store.set('look', look); await applyWall(); toast('Wallpaper set');
+    } catch { toast('That picture couldn’t be used. Try a JPG or PNG.'); }
+  }
   let look = { ...LOOK_DEFAULTS, ...store.get('look', {}) };
   function applyLook() {
     const r = document.documentElement;
@@ -796,6 +872,7 @@
     const [a, h] = ACCENTS[look.accent] || ACCENTS.blue;
     r.style.setProperty('--accent', a); r.style.setProperty('--accent-hover', h);
     r.style.setProperty('--accent-soft', a + '1f');
+    setTimeout(() => applyWall(), 0);   // after the page's code has fully loaded
     const icon = document.querySelector('link[rel=icon]');
     if (icon) icon.href = icon.href.replace(/%23[0-9a-f]{6}(?='\/%3E%3Ccircle)/i, '%23' + a.slice(1));
   }
@@ -929,7 +1006,7 @@
      Everyone's saved login is tied to the current password. Change the
      password on GitHub and everyone is asked for the new one.
      ===================================================================== */
-  let requiredHash = hashPassword(PASSWORD);
+  let requiredHash = PASSWORD_HASH;
   // Start screen: covers the page until the password check (or the games) are ready.
   const BOOT_T0 = performance.now();
   const bootMsg = t => { const m = $('bootMsg'); if (m) m.textContent = t; };
@@ -940,22 +1017,31 @@
   setTimeout(bootDone, 7000);   // never stay on the start screen
 
   async function gate() {
+    try { localStorage.removeItem('globex:bootPending'); } catch {}   // tells the launcher this copy started fine
     const msg = $('gateMsg'); bootMsg('Checking your access…');
     try {
       const live = await fetchFirst(LIVE_URLS, 'text', 4000);
-      const m = live.match(/const PASSWORD = '([^'\n]*)'/);
-      if (m) requiredHash = hashPassword(m[1]);
+      const m = live.match(/const PASSWORD_HASH = '([^'\n]*)'/), old = live.match(/const PASSWORD = '([^'\n]*)'/);
+      if (m) requiredHash = m[1]; else if (old) requiredHash = 'plain:' + hashPassword(old[1]);   // an older copy on GitHub
     } catch { /* GitHub blocked or offline: use the password built into this copy */ }
     if (store.get('unlocked', null) === requiredHash) return unlock();
     msg.className = 'gate-msg info'; msg.textContent = '';
     bootDone(); $('pw').focus();
   }
 
-  $('gateForm').addEventListener('submit', e => {
+  // Is this the site password? (slow scrambled check, so the password can't be read from the code)
+  async function sitePwOk(pw) {
+    if (requiredHash.startsWith('plain:')) return 'plain:' + hashPassword(pw) === requiredHash;
+    const m = /^pbkdf2\$(\d+)\$([A-Za-z0-9+/=]+)\$([A-Za-z0-9+/=]+)$/.exec(requiredHash); if (!m || !(window.crypto && crypto.subtle)) return false;
+    return sameBytes(await pbkdf2Bits('globex:' + pw, b64d(m[2]), +m[1]), b64d(m[3]));
+  }
+  let gateBusy = false;
+  $('gateForm').addEventListener('submit', async e => {
     e.preventDefault();
-    if (!requiredHash) return;
+    if (!requiredHash || gateBusy) return;
     const field = $('pwField'), msg = $('gateMsg');
-    if (hashPassword($('pw').value) === requiredHash) {
+    gateBusy = true; const ok = await sitePwOk($('pw').value).catch(() => false); gateBusy = false;
+    if (ok) {
       store.set('unlocked', requiredHash);
       unlock();
     } else {
@@ -1284,8 +1370,13 @@
     const sw = key => `<button class="switch${look[key] === 'on' ? ' on' : ''}" data-switch="${key}" role="switch" aria-checked="${look[key] === 'on'}"></button>`;
     wrap.innerHTML = `
       <div class="set-group"><h2>Appearance</h2><div class="set-card">
-        <div class="set-row"><div><strong>Theme</strong><small>How Globex looks</small></div>
-          ${seg('theme', [['dark', 'Dark'], ['light', 'Light'], ['oled', 'Black'], ['midnight', 'Midnight']])}</div>
+        <div class="set-row wide"><div><strong>Theme</strong><small>How Globex looks</small></div>
+          <div class="theme-grid">${THEMES.map(([k, l, bg, s2]) => `<button class="theme-tile${look.theme === k ? ' on' : ''}" data-theme-pick="${k}" style="background:${bg}" aria-label="${l} theme"><i style="background:${s2}"></i><i style="background:${s2}"></i><i style="background:var(--accent)"></i><span${['light', 'candy'].includes(k) ? ' style="color:#222;text-shadow:none"' : ''}>${l}</span></button>`).join('')}</div></div>
+        <div class="set-row wide"><div><strong>Wallpaper</strong><small>A background behind everything. Your own picture stays on this laptop.</small></div>
+          <div class="wall-grid"><button class="wall-tile none${look.wall === 'none' ? ' on' : ''}" data-wall="none"><span>None</span></button>${Object.keys(WALLS).map(k => `<button class="wall-tile${look.wall === k ? ' on' : ''}" data-wall="${k}" style="background:${WALLS[k].replace(/"/g, '&quot;')}"><span${k === 'candy' ? ' style="color:#4a1d35;text-shadow:none"' : ''}>${k[0].toUpperCase() + k.slice(1)}</span></button>`).join('')}
+          <button class="wall-tile add${look.wall === 'custom' ? ' on' : ''}" id="wallPick" title="Use your own picture">${look.wall === 'custom' ? '<span>Your picture ✓</span>' : '＋<span>Your picture</span>'}</button><input type="file" id="wallFile" accept="image/*" hidden></div></div>
+        ${look.wall !== 'none' ? `<div class="set-row"><div><strong>Wallpaper dimming</strong><small>Darker makes text easier to read</small></div><input type="range" id="wallDim" min="0" max="85" value="${look.wallDim}"></div>
+        <div class="set-row"><div><strong>Blur wallpaper</strong><small>Softens busy pictures</small></div>${sw('wallBlur')}</div>` : ''}
         <div class="set-row"><div><strong>Accent color</strong><small>Buttons and highlights</small></div>
           <div class="swatches">${Object.entries(ACCENTS).map(([k, [c]]) => `<button class="swatch${look.accent === k ? ' on' : ''}" data-accent="${k}" style="background:${c}" aria-label="${k}"></button>`).join('')}</div></div>
         <div class="set-row"><div><strong>Game size</strong><small>How big games appear in the grid</small></div>
@@ -1309,6 +1400,11 @@
     const save = () => { store.set('look', look); applyLook(); renderSettingsAgain(); };
     wrap.querySelectorAll('.seg').forEach(g => g.querySelectorAll('button').forEach(b => b.onclick = () => { look[g.dataset.key] = b.dataset.v; save(); }));
     wrap.querySelectorAll('[data-accent]').forEach(b => b.onclick = () => { look.accent = b.dataset.accent; save(); });
+    wrap.querySelectorAll('[data-theme-pick]').forEach(b => b.onclick = () => { look.theme = b.dataset.themePick; save(); });
+    wrap.querySelectorAll('[data-wall]').forEach(b => b.onclick = () => { look.wall = b.dataset.wall; save(); });
+    wrap.querySelector('#wallPick').onclick = () => wrap.querySelector('#wallFile').click();
+    wrap.querySelector('#wallFile').onchange = async e => { const f = e.target.files[0]; if (f) { await setWallpaperFile(f); renderSettingsAgain(); } };
+    const wd = wrap.querySelector('#wallDim'); if (wd) { wd.oninput = () => { look.wallDim = +wd.value; document.documentElement.style.setProperty('--wall-dim', (look.wallDim / 100).toFixed(2)); }; wd.onchange = () => store.set('look', look); }
     wrap.querySelectorAll('[data-switch]').forEach(b => b.onclick = () => { const k = b.dataset.switch; look[k] = look[k] === 'on' ? 'off' : 'on'; save(); });
     wrap.querySelector('#openAdmin').onclick = openAdmin;
     wrap.querySelector('[data-reset]').onclick = () => { look = { ...LOOK_DEFAULTS }; save(); toast('Appearance reset'); };
@@ -3244,18 +3340,19 @@
       body.querySelector('#adSave').onclick = () => { if (!ta.value.trim()) return toast('Write a message first'); cfg.announcement = { id: String(Date.now()), text: ta.value.trim(), style, on: true }; setCfg(cfg); toast('Ready. Press Publish to send it.'); renderAdminAgain(); };
       body.querySelector('#adOff').onclick = () => { cfg.announcement = { ...(cfg.announcement || {}), on: false }; setCfg(cfg); toast('Removed. Press Publish to send it.'); renderAdminAgain(); };
     } else if (admin.tab === 'passwords') {
-      const cur = (admin.src.match(/const PASSWORD = '([^'\n]*)';/) || [])[1] || '';
       body.innerHTML = `<div class="set-card admin-card">
-        <label>Site password (everyone types this)</label><div class="admin-row"><input id="adSitePw" type="text" autocomplete="off"><button class="btn primary" id="adSiteSave">Change</button></div>
-        <small>Changing it locks everyone out until they type the new one.</small>
+        <label>Site password (everyone types this)</label><div class="admin-row"><input id="adSitePw" type="text" autocomplete="off" placeholder="New site password"><button class="btn primary" id="adSiteSave">Change</button></div>
+        <small>It’s stored only as a scrambled fingerprint, so nobody can read it from the code. Use 8+ characters: short passwords can still be guessed. Changing it locks everyone out until they type the new one.</small>
         <label style="margin-top:22px">Admin password (only you)</label><div class="admin-row"><input id="adAdminCur" type="password" placeholder="Current admin password" autocomplete="current-password"></div>
         <div class="admin-row" style="margin-top:8px"><input id="adAdminPw" type="password" placeholder="New admin password" autocomplete="new-password"><input id="adAdminPw2" type="password" placeholder="Type it again" autocomplete="new-password"><button class="btn primary" id="adAdminSave">Change</button></div>
         <small>At least 10 characters with letters and numbers. It’s stored only as a slow, scrambled fingerprint, and it also locks your GitHub key. Then press <b>Publish</b>.</small></div>`;
-      body.querySelector('#adSitePw').value = cur;
-      body.querySelector('#adSiteSave').onclick = () => {
+      body.querySelector('#adSiteSave').onclick = async () => {
         const v = body.querySelector('#adSitePw').value;
-        if (v.length < 3) return toast('Use at least 3 characters'); if (/['\\\n]/.test(v)) return toast('The password can’t contain \' or \\');
-        admin.src = admin.src.replace(/const PASSWORD = '[^'\n]*';/, () => `const PASSWORD = '${v}';`); admin.dirty = true; toast('Ready. Press Publish to change it for everyone.'); renderAdminAgain();
+        if (v.length < 4) return toast('Use at least 4 characters (8+ is much safer)');
+        const salt = crypto.getRandomValues(new Uint8Array(16)), h = `pbkdf2$100000$${b64e(salt)}$${b64e(await pbkdf2Bits('globex:' + v, salt, 100000))}`;
+        admin.src = /const PASSWORD_HASH = '[^'\n]*';/.test(admin.src) ? admin.src.replace(/const PASSWORD_HASH = '[^'\n]*';/, () => `const PASSWORD_HASH = '${h}';`)
+          : admin.src.replace(/const PASSWORD = '[^'\n]*';/, () => `const PASSWORD_HASH = '${h}';`);
+        admin.dirty = true; toast(v.length < 8 ? 'Ready. Press Publish. (Tip: 8+ characters is much harder to guess.)' : 'Ready. Press Publish to change it for everyone.'); renderAdminAgain();
       };
       body.querySelector('#adAdminSave').onclick = async () => {
         const cur = body.querySelector('#adAdminCur').value, a = body.querySelector('#adAdminPw').value, b = body.querySelector('#adAdminPw2').value;
