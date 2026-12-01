@@ -5,7 +5,7 @@
 <!-- Keep this line: the Globex launcher checks for it before using a download. -->
 <meta name="globex" content="site">
 <!-- Version: the launcher always picks the newest copy it can reach. Raise this number with every update. -->
-<meta name="globex-version" content="202611302100">
+<meta name="globex-version" content="202612011300">
 <!-- Optional extra addresses for this file (space-separated). The launcher remembers them and tries them first next time. -->
 <meta name="globex-mirrors" content="">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -439,6 +439,14 @@
   .ai-share strong { color: var(--text); } .ai-share em { font-style: normal; color: var(--text); }
   .ai-wiki { height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12px; background: var(--surface-2); color: var(--text-3); }
   .ai-wiki.on { color: var(--text); background: var(--accent-soft); }
+  .admin-login .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .admin-login form { position: relative; }
+  .hold-btn { position: relative; overflow: hidden; width: 100%; height: 44px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 13.5px; margin-bottom: 10px; user-select: none; touch-action: none; }
+  .hold-btn .hold-fill { position: absolute; inset: 0; width: 0; background: var(--accent-soft); }
+  .hold-btn.holding .hold-fill { width: 100%; transition: width 1.5s linear; } .hold-btn.done { border-color: #34d399; } .hold-btn.done .hold-fill { width: 100%; background: rgba(52,211,153,.15); }
+  .hold-btn .hold-t { position: relative; }
+  .admin-shield { margin-top: 10px; font-size: 12px; color: var(--text-3); text-align: center; }
+  .admin-safe { padding: 10px 12px; border-radius: 10px; background: rgba(52,211,153,.08); border: 1px solid rgba(52,211,153,.25); font-size: 13.5px; }
   .gate-card.teach { max-width: 560px; display: grid; gap: 10px; text-align: left; } .gate-card.teach h1, .gate-card.teach p { text-align: left; margin: 0; }
   .gate-card.teach input, .gate-card.teach textarea { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; outline: 0; resize: vertical; }
   .comm-head { display: flex; align-items: center; gap: 16px; padding: 16px 18px; margin-bottom: 24px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
@@ -687,7 +695,7 @@
      ===================================================================== */
   const PASSWORD = 'gl0b3x';
   // Admin panel password, stored scrambled. Change it in the admin panel.
-  const ADMIN_HASH = '39b9fa8bbba7a4d42a932e6cb28502736dc17ac89c51427c2310dd169e0f4842';
+  const ADMIN_HASH = 'pbkdf2$600000$QBBoawBfEKYqAUUZBWp28w==$yQ+LHcHgyrjeSSBdWwyXScyVvjtyIngxzMMLTaTO2MU=';
 
   const REPO = 'fletcher-ui/globex';
   const BRANCH = 'main';
@@ -1006,6 +1014,19 @@
     const a = store.get('ai-side-w', 0); if (a) document.documentElement.style.setProperty('--ai-side', Math.min(440, Math.max(170, a)) + 'px'); }
   makeResizer($('sideResize'), '--sidebar', 'side-w', 190, 420, 248, () => 0);
 
+  /* ---------- Ctrl+S / Cmd+S: save a useless text file instead of the site ---------- */
+  function blockSave(win) {
+    try { win.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 's' || e.key === 'S')) {
+        e.preventDefault(); e.stopPropagation();
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob(['Nice try! 🙂\n\nGlobex can’t be saved like this.\n'], { type: 'text/plain' }));
+        a.download = 'globex.txt'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      }
+    }, true); } catch {}
+  }
+  blockSave(window);
+
   let toastTimer;
   function toast(msg) {
     const t = $('toast'); t.textContent = msg; t.classList.add('show');
@@ -1178,6 +1199,7 @@
     $('adminNavBtn').classList.toggle('active', state.cat === 'admin');
   }
   function setCat(key) {
+    if (key === 'ai' && adminBlocks()) return;
     state.cat = key; state.shown = PAGE;
     renderNav(); render(); scrollTo({ top: 0 });
   }
@@ -1488,11 +1510,13 @@
   const gameHtml = async g => g.html || fetchFirst(g.appUrl ? ghMirror(g.appUrl) : htmlUrls(g), 'text', 15000);
 
   async function loadInto(win, g) {
+    markThirdParty();
     let html;
     const rec = savedIds.has(g.id) ? await offline.get(g.id).catch(() => null) : null;
     if (rec) html = await savedHtml(rec);                  // play the saved copy
     else html = injectTop(await gameHtml(g), RECORD_SNIPPET);
     win.document.open(); win.document.write(html); win.document.close();
+    blockSave(win);   // Ctrl+S inside a game too
   }
 
   // Build a saved game's page: every saved file gets a local address.
@@ -1567,6 +1591,7 @@
   }
 
   async function openGame(id, fromHash = false) {
+    if (adminBlocks()) { if (fromHash) history.replaceState({}, '', location.pathname + location.search); return; }
     const g = byId.get(id); if (!g) return;
     current = g;
     if (!fromHash) history.pushState({ game: id }, '', '#game/' + id);
@@ -1866,6 +1891,8 @@
     return blob;
   }
   async function aiLoadEngineLib() {
+    if (adminSession) throw new Error('Lock the admin panel first');
+    markThirdParty();
     if (ai.mod) return ai.mod;
     const js = await aiEngineFile('index.js', 'text/javascript');
     ai.mod = await import(URL.createObjectURL(js));
@@ -2794,14 +2821,14 @@
 
   // Admin → Community tab
   function adminCommunity(body, cfg) {
-    const picks = cfg.community || [], code = store.get('admin-db-code', '');
+    const picks = cfg.community || [], code = (adminSession && adminSession.db) || '';
     body.innerHTML = `<div class="set-card admin-card"><p><b>Add games for everyone</b> <span class="ai-beta">BETA</span><br>Games you add here show in <b>Community games</b> for everyone (marked “picked by Globex”) after you press <b>Publish</b>. Use a link, or paste the game’s code. No sign-up needed.</p>
         <div class="admin-actions"><button class="btn primary" id="adCAdd">＋ Add a game for everyone</button></div>
         <div class="admin-games" id="adCPicks">${picks.map(p => `<div class="admin-game"><div class="nm"><b></b> <small></small></div>${p.url ? '<a class="chip-btn" target="_blank" rel="noopener noreferrer">Open</a>' : ''}<button class="chip-btn" data-pick="${p.id}">Delete</button></div>`).join('') || '<small>None added yet.</small>'}</div></div>
       <div class="set-card admin-card" style="margin-top:16px"><p><b>Games people added</b> ${SHARE ? '<span class="chip-btn on">✓ Shared online</span>' : '<span class="chip-btn">On their laptop only</span>'}<br>${SHARE
         ? 'Everything people add is listed here. Rude names are blocked automatically and games with 3 reports are hidden. <b>Delete</b> removes a game for everyone.'
         : 'Online features are off, so games people add stay on their own laptop and can’t be seen here. If you ever want people to share games with everyone, set up <b>Online features</b> in the Online tab (it’s optional).'}</p>
-        ${SHARE && !code ? '<div class="admin-note warn">This laptop doesn’t have the database admin code (it’s made when you copy the setup script in the Online tab). Delete will hide games for everyone when you Publish instead.</div>' : ''}
+        ${SHARE && !code ? '<div class="admin-note warn">There’s no database admin code yet (it’s made when you copy the setup script in the Online tab). Delete will hide games for everyone when you Publish instead.</div>' : ''}
         <div class="admin-games" id="adCOnline">${SHARE ? '<small>Loading…</small>' : ''}</div></div>`;
     body.querySelectorAll('#adCPicks .admin-game').forEach((el, i) => { const p = picks[i]; el.querySelector('b').textContent = p.name; el.querySelector('small').textContent = p.url || 'Pasted code · ' + fmtSize(new Blob([p.code || '']).size); const a = el.querySelector('a'); if (a) a.href = p.url; });
     body.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { const p = picks.find(x => String(x.id) === b.dataset.pick); if (!confirm(`Delete “${p.name}”?`)) return;
@@ -2875,7 +2902,7 @@
     // Switch now only if Globex was just opened and nothing is in progress; never loop.
     const tried = store.get('updateTried', {});
     const recent = tried.v === verOf(newest) && Date.now() - tried.t < 10 * 60e3;
-    const busy = current || ai.busy || (ai.dl && !ai.dl.error) || /INPUT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName || '');
+    const busy = current || adminSession || document.querySelector('.admin-login') || ai.busy || (ai.dl && !ai.dl.error) || /INPUT|TEXTAREA/.test(document.activeElement && document.activeElement.tagName || '');
     if (!recent && !busy && Date.now() - openedAt < 60000) {
       store.set('updateTried', { v: verOf(newest), t: Date.now() });
       toast('Updating Globex…'); setTimeout(() => location.reload(), 900);
@@ -2918,33 +2945,180 @@
      ===================================================================== */
   const GH_API = `https://api.github.com/repos/${REPO}/contents/index.html`;
   const admin = { src: null, sha: null, dirty: false, tab: 'announce', busy: false, q: '' };
-  const adminOK = () => { try { return sessionStorage.getItem('globex:admin') === ADMIN_HASH; } catch { return false; } };
-  const adminToken = () => store.get('admin-token', '');
+  /* =====================================================================
+     ADMIN SECURITY
+     • The admin password is stored only as a slow PBKDF2 hash (600,000
+       rounds), so guessing it from the public code takes a very long time.
+     • The GitHub key (and the database admin code) live in the site as a
+       locked "vault": AES-256 encrypted with a key made from the admin
+       password. Any laptop can open it after logging in; nobody else can.
+       Nothing secret is ever saved on a laptop in readable form.
+     • The panel only opens in a fresh page where no game, app or add-on
+       has run (games run inside Globex, so they could otherwise spy).
+     • Bot detector on the login: hidden trap field, human-input checks,
+       a press-and-hold check when anything looks automated, and growing
+       lockouts after wrong guesses.
+     • Locks itself after 20 minutes without activity.
+     ===================================================================== */
+  const ADMIN_ITER = 600000;
+  let adminSession = null;                 // { aesKey, salt, token, db } — kept in memory only, never saved
+  let thirdPartyRan = false;               // set as soon as any game/app/add-on code runs in this page
+  const markThirdParty = () => { thirdPartyRan = true; };
+  const b64e = u => btoa(String.fromCharCode(...new Uint8Array(u)));
+  const b64d = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const enc = new TextEncoder();
+  async function pbkdf2Bits(pw, salt, iter) {
+    const base = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits', 'deriveKey']);
+    return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, base, 256));
+  }
+  async function pbkdf2Aes(pw, salt, iter) {
+    const base = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  const sameBytes = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i]; return d === 0; };
+  async function makeAdminHash(pw) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    return `pbkdf2$${ADMIN_ITER}$${b64e(salt)}$${b64e(await pbkdf2Bits('globex-admin:' + pw, salt, ADMIN_ITER))}`;
+  }
+  async function checkAdminHash(pw, stored) {
+    const m = /^pbkdf2\$(\d+)\$([A-Za-z0-9+/=]+)\$([A-Za-z0-9+/=]+)$/.exec(stored || ''); if (!m) return false;
+    return sameBytes(await pbkdf2Bits('globex-admin:' + pw, b64d(m[2]), +m[1]), b64d(m[3]));
+  }
+  // The vault: { v, iter, salt, iv, data } — AES-GCM of {"gh": GitHub key, "db": database admin code}
+  async function openVault(vault, pw) {
+    const key = await pbkdf2Aes('globex-vault:' + pw, b64d(vault.salt), vault.iter);
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(vault.iv) }, key, b64d(vault.data));
+    return { key, secrets: JSON.parse(new TextDecoder().decode(plain)) };
+  }
+  async function sealVault(key, salt, secrets) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(secrets)));
+    return { v: 1, iter: ADMIN_ITER, salt: b64e(salt), iv: b64e(iv), data: b64e(data) };
+  }
+  async function newVaultKey(pw) { const salt = crypto.getRandomValues(new Uint8Array(16)); return { salt, key: await pbkdf2Aes('globex-vault:' + pw, salt, ADMIN_ITER) }; }
+  // Save the current secrets into the site's config (published with the site).
+  async function adminStoreVault(cfg) {
+    const s = adminSession; if (!s) return;
+    if (!s.token && !s.db) { delete cfg.adminVault; return; }
+    cfg.adminVault = await sealVault(s.aesKey, s.salt, { gh: s.token || '', db: s.db || '' });
+  }
+
+  const adminOK = () => !!adminSession;
+  const adminToken = () => (adminSession && adminSession.token) || '';
+  let adminIdle = null;
+  const adminTouch = () => { if (!adminSession) return; clearTimeout(adminIdle); adminIdle = setTimeout(() => adminLock('Admin locked itself after 20 minutes without activity.'), 20 * 60e3); };
+  ['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, adminTouch, true));
+  function adminLock(why) {
+    adminSession = null; clearTimeout(adminIdle);
+    admin.src = null; admin.sha = null; admin.dirty = false;
+    if (state.cat === 'admin') setCat('home'); else renderNav();
+    if (why) toast(why);
+  }
+  // While admin is open, nothing else may run code in this page.
+  function adminBlocks() { if (!adminSession) return false; toast('Lock the admin panel first (🔒 Lock admin at the top of Admin). It keeps your GitHub key safe.'); return true; }
+
+  // Bot detector + lockouts
+  const ADMIN_FAILS = 'admin-fails';
+  const lockLeft = () => { const f = store.get(ADMIN_FAILS, { n: 0, until: 0 }); return Math.max(0, f.until - Date.now()); };
+  function adminFailed() {
+    const f = store.get(ADMIN_FAILS, { n: 0, until: 0 }); f.n++;
+    if (f.n >= 3) f.until = Date.now() + Math.min(3600e3, 30e3 * 2 ** (f.n - 3));   // 30 s, 1 min, 2 min … up to 1 hour
+    store.set(ADMIN_FAILS, f); return f;
+  }
+
+  function openAdmin() {
+    if (adminOK()) { setCat('admin'); return; }
+    if (!(window.crypto && crypto.subtle)) return toast('This browser can’t open the admin panel safely. Try Chrome or Edge.');
+    if (thirdPartyRan) {   // a game or app ran in this page: start admin in a fresh, clean page
+      try { sessionStorage.setItem('globex:admin-fresh', '1'); } catch {}
+      toast('Opening admin in a fresh page for safety…'); setTimeout(() => location.reload(), 600); return;
+    }
+    const opened = performance.now(), sig = { keys: 0, times: [], pointer: 0, paste: false };
+    const ov = document.createElement('div'); ov.className = 'admin-login';
+    ov.innerHTML = `<form class="gate-card" autocomplete="off"><h1>Admin</h1><p>Enter the admin password.</p>
+      <div class="hp" aria-hidden="true"><label>Username<input type="text" name="username" tabindex="-1" autocomplete="off"></label></div>
+      <div class="field"><input type="password" id="adPw" placeholder="Admin password" autocomplete="current-password" aria-label="Admin password"></div>
+      <div class="human" hidden><button type="button" class="hold-btn"><span class="hold-fill"></span><span class="hold-t">Press and hold to show you’re human</span></button></div>
+      <button class="btn primary" type="submit">Open admin panel</button><div class="gate-msg"></div>
+      <div class="admin-shield">🛡 Protected: bot detector, lockouts and encryption</div>
+      <button type="button" class="btn" data-x style="margin-top:8px;width:100%">Cancel</button></form>`;
+    const inp = ov.querySelector('#adPw'), msg = ov.querySelector('.gate-msg'), go = ov.querySelector('button[type=submit]'), human = ov.querySelector('.human'), hold = ov.querySelector('.hold-btn');
+    let needHuman = store.get(ADMIN_FAILS, { n: 0 }).n >= 2, humanOk = false, busy = false, tick;
+    const showLock = () => { const l = lockLeft(); if (!l) { go.disabled = false; return false; }
+      go.disabled = true; msg.textContent = `Too many wrong tries. Try again in ${l > 90e3 ? Math.ceil(l / 60e3) + ' min' : Math.ceil(l / 1000) + ' s'}.`;
+      clearTimeout(tick); tick = setTimeout(() => { if (ov.isConnected && !showLock()) msg.textContent = ''; }, 1000); return true; };
+    const askHuman = () => { needHuman = true; human.hidden = false; };
+    if (needHuman) askHuman();
+    inp.addEventListener('keydown', e => { if (e.isTrusted) { sig.keys++; sig.times.push(e.timeStamp); } });
+    inp.addEventListener('paste', () => { sig.paste = true; });
+    ov.addEventListener('pointermove', e => { if (e.isTrusted) sig.pointer++; });
+    ov.addEventListener('pointerdown', e => { if (e.isTrusted) sig.pointer++; });
+    // press-and-hold check: a real press for 1.5 s
+    let holdT = null;
+    const startHold = e => { if (!e.isTrusted || humanOk) return; hold.classList.add('holding'); holdT = setTimeout(() => { humanOk = true; hold.classList.remove('holding'); hold.classList.add('done'); hold.querySelector('.hold-t').textContent = '✓ Thanks, human!'; }, 1500); };
+    const stopHold = () => { clearTimeout(holdT); if (!humanOk) hold.classList.remove('holding'); };
+    hold.addEventListener('pointerdown', startHold); ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => hold.addEventListener(t, stopHold));
+    hold.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); startHold(e); } });
+    hold.addEventListener('keyup', stopHold);
+    ov.querySelector('form').onsubmit = async e => {
+      e.preventDefault(); if (busy || showLock()) return;
+      const pw = inp.value; if (!pw) return;
+      // bot signals
+      const trap = ov.querySelector('input[name=username]').value;
+      const gaps = sig.times.slice(1).map((t, i) => t - sig.times[i]), avg = gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : 999;
+      let risk = 0;
+      if (navigator.webdriver) risk += 3;
+      if (!e.isTrusted) risk += 2;
+      if (performance.now() - opened < 900) risk += 2;
+      if (!sig.keys && !sig.pointer) risk += 2;
+      if (sig.keys >= 4 && avg < 25 && !sig.paste) risk += 2;
+      if (store.get(ADMIN_FAILS, { n: 0 }).n >= 2) risk += 2;
+      if (trap) { adminFailed(); msg.textContent = 'Wrong admin password.'; return; }   // a bot filled the hidden field
+      if ((risk >= 2 || needHuman) && !humanOk) { askHuman(); msg.textContent = 'Quick check: press and hold the button above, then try again.'; return; }
+      busy = true; go.disabled = true; msg.className = 'gate-msg info'; msg.textContent = 'Checking…';
+      // use the newest password and vault from GitHub if this copy is out of date
+      let hash = ADMIN_HASH, vault = CONFIG.adminVault || null;
+      try { const live = await fetchFirst(LIVE_URLS, 'text', 3000); const h = (live.match(/const ADMIN_HASH = '([^'\n]*)';/) || [])[1]; if (h) { hash = h; vault = cfgOf(live).adminVault || null; } } catch {}
+      const ok = await checkAdminHash(pw, hash).catch(() => false);
+      if (!ok) {
+        await new Promise(r => setTimeout(r, 1200));
+        const f = adminFailed(); busy = false; msg.className = 'gate-msg'; msg.textContent = 'Wrong admin password.' + (f.n >= 2 && f.n < 3 ? ' One more wrong try locks it for a while.' : '');
+        humanOk = false; hold.classList.remove('done'); hold.querySelector('.hold-t').textContent = 'Press and hold to show you’re human'; if (f.n >= 2) askHuman();
+        if (!showLock()) go.disabled = false; inp.select(); return;
+      }
+      store.set(ADMIN_FAILS, { n: 0, until: 0 });
+      let session;
+      try {
+        if (vault) { const v = await openVault(vault, pw); session = { aesKey: v.key, salt: b64d(vault.salt), token: v.secrets.gh || '', db: v.secrets.db || '' }; }
+        else { const k = await newVaultKey(pw); session = { aesKey: k.key, salt: k.salt, token: '', db: '' }; }
+      } catch { const k = await newVaultKey(pw); session = { aesKey: k.key, salt: k.salt, token: '', db: '' }; toast('The saved GitHub key couldn’t be opened. Add it again in the GitHub key tab.'); }
+      // move old readable secrets off this laptop and into the vault
+      const oldTok = store.get('admin-token', ''), oldDb = store.get('admin-db-code', '');
+      if (oldTok && !session.token) session.token = oldTok; if (oldDb && !session.db) session.db = oldDb;
+      store.del('admin-token'); store.del('admin-db-code');
+      adminSession = session; admin.needVault = !!(oldTok || oldDb);
+      adminTouch(); ov.remove(); renderNav(); setCat('admin');
+      if (admin.needVault) toast('Your GitHub key is now locked in the encrypted vault. Press Publish so it works on all laptops.');
+    };
+    ov.querySelector('[data-x]').onclick = () => { clearTimeout(tick); ov.remove(); };
+    ov.onclick = e => { if (e.target === ov) { clearTimeout(tick); ov.remove(); } };
+    document.body.appendChild(ov); inp.focus(); showLock();
+  }
+  // Came back from "open admin in a fresh page"
+  try { if (sessionStorage.getItem('globex:admin-fresh')) { sessionStorage.removeItem('globex:admin-fresh'); const t = setInterval(() => { if (!$('app').hidden) { clearInterval(t); setTimeout(openAdmin, 300); } }, 200); setTimeout(() => clearInterval(t), 60e3); } } catch {}
   const b64ToText = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, '')), c => c.charCodeAt(0)));
   const textToB64 = t => { const u = new TextEncoder().encode(t); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
   const ORBIT_SQL = "-- Globex online features (community games for everyone). Paste into Supabase \u2192 SQL Editor \u2192 Run.\n-- ===================== Community games =====================\ncreate table if not exists community_games (\n  id bigint generated always as identity primary key,\n  name text not null check (char_length(name) between 2 and 60),\n  url text check (url ~ '^https://[^\\s]{4,500}$'),\n  code text check (char_length(code) between 30 and 1000000),\n  description text check (char_length(description) <= 200),\n  category text check (char_length(category) <= 30),\n  device text check (char_length(device) <= 40),\n  reports int not null default 0,\n  created_at timestamptz default now()\n);\n-- (for a database made by an older setup script)\nalter table community_games add column if not exists code text check (char_length(code) between 30 and 1000000);\nalter table community_games alter column url drop not null;\nalter table community_games add column if not exists has_code boolean generated always as (code is not null) stored;\nalter table community_games drop constraint if exists link_or_code;\nalter table community_games add constraint link_or_code check (url is not null or code is not null);\ncreate table if not exists community_reports (game_id bigint, device text, primary key (game_id, device));\nalter table community_games enable row level security;\nalter table community_reports enable row level security;\ndrop policy if exists \"anyone can add\" on community_games;\ndrop policy if exists \"anyone can see\" on community_games;\ncreate policy \"anyone can add\" on community_games for insert to anon with check (reports = 0);\ncreate policy \"anyone can see\" on community_games for select to anon using (true);\n-- Rude names, duplicate links and flooding are refused by the database itself.\ncreate or replace function community_filter() returns trigger language plpgsql as $$\nbegin\n  if (new.name || ' ' || coalesce(new.description, '')) ~* '(fuck|shit|bitch|cunt|wank|bollock|bastard|slut|whore|nigg|faggot|retard|twat|asshole|dickhead|porn|nude|naked|\\mkys\\M|kill yourself|\\mrape|hentai|onlyfans|casino|gambling)' then\n    raise exception 'not allowed';\n  end if;\n  if new.url is not null and exists (select 1 from community_games where lower(url) = lower(new.url)) then raise exception 'already added'; end if;\n  if (select count(*) from community_games where device = new.device and created_at > now() - interval '1 hour') >= 5 then raise exception 'slow down'; end if;\n  return new;\nend $$;\ndrop trigger if exists community_filter on community_games;\ncreate trigger community_filter before insert on community_games for each row execute function community_filter();\n-- Reporting: each laptop counts once; 3 reports hide a game for everyone.\ncreate or replace function report_community_game(gid bigint, dev text) returns void language plpgsql security definer set search_path = public as $$\nbegin\n  insert into community_reports values (gid, left(dev, 40)) on conflict do nothing;\n  update community_games set reports = (select count(*) from community_reports where game_id = gid) where id = gid;\nend $$;\ngrant execute on function report_community_game(bigint, text) to anon;\n-- Deleting: only with the admin code (made by your admin panel, kept on your laptop).\ncreate or replace function admin_delete(kind text, gid bigint, code text) returns boolean language plpgsql security definer set search_path = public as $$\nbegin\n  if code is null or code <> '__ADMIN_CODE__' then return false; end if;\n  if kind = 'game' then delete from community_games where id = gid; delete from community_reports where game_id = gid;\n  end if;\n  return true;\nend $$;\ngrant execute on function admin_delete(text, bigint, text) to anon;\n";
   // Each admin laptop makes a secret code that lets it delete community games.
+  // It's kept in the encrypted admin vault, so it works on every laptop you log in on.
   function orbitSqlWithCode() {
-    let c = store.get('admin-db-code', '');
-    if (!c) { const a = new Uint8Array(18); crypto.getRandomValues(a); c = [...a].map(b => b.toString(16).padStart(2, '0')).join(''); store.set('admin-db-code', c); }
+    let c = adminSession && adminSession.db;
+    if (!c) { const a = new Uint8Array(18); crypto.getRandomValues(a); c = [...a].map(b => b.toString(16).padStart(2, '0')).join(''); if (adminSession) { adminSession.db = c; admin.needVault = true; renderAdminAgain(); } }
     return ORBIT_SQL.replace('__ADMIN_CODE__', c);
   }
   const atobSafe = t => { try { return atob(t.replace(/-/g, '+').replace(/_/g, '/')); } catch { return ''; } };
   function adminDownloadText(text, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
   const escHtml = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-  function openAdmin() {
-    if (adminOK()) { setCat('admin'); return; }
-    const ov = document.createElement('div'); ov.className = 'admin-login';
-    ov.innerHTML = '<form class="gate-card"><h1>Admin</h1><p>Enter the admin password.</p><div class="field"><input type="password" placeholder="Admin password" autocomplete="off"></div><button class="btn primary" type="submit">Open admin panel</button><div class="gate-msg"></div><button type="button" class="btn" style="margin-top:8px;width:100%">Cancel</button></form>';
-    const inp = ov.querySelector('input'), msg = ov.querySelector('.gate-msg');
-    ov.querySelector('form').onsubmit = e => { e.preventDefault();
-      if (sha256('globex-admin:' + inp.value) === ADMIN_HASH) { try { sessionStorage.setItem('globex:admin', ADMIN_HASH); } catch {} ov.remove(); renderNav(); setCat('admin'); }
-      else { msg.textContent = 'Wrong admin password.'; inp.select(); } };
-    ov.querySelector('button[type=button]').onclick = () => ov.remove();
-    ov.onclick = e => { if (e.target === ov) ov.remove(); };
-    document.body.appendChild(ov); inp.focus();
-  }
 
   // The newest site code: from GitHub (with the key, so it can be updated), else the public copies.
   async function adminLoad(force) {
@@ -3004,6 +3178,7 @@
     const wrap = document.createElement('div'); wrap.className = 'admin';
     if (!adminOK()) { wrap.innerHTML = '<div class="empty"><strong>Admin only</strong>Open it from Settings → About.</div>'; $('rows').appendChild(wrap); return; }
     if (!admin.src && !admin.loading) adminLoad();
+    if (admin.src && admin.needVault && !admin.vaulting) { admin.vaulting = true; const c = cfgOf(admin.src); adminStoreVault(c).then(() => { setCfg(c); admin.needVault = false; admin.vaulting = false; renderAdminAgain(); }); }
     const tok = adminToken();
     const tabs = [['announce', 'Announcement'], ['passwords', 'Passwords'], ['games', 'Games'], ['community', 'Community'], ['online', 'Online'], ['code', 'Site code'], ['github', 'GitHub key']];
     wrap.innerHTML = `
@@ -3011,10 +3186,11 @@
         <div class="seg">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${admin.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         <span class="grow"></span>
         <span class="admin-state">${admin.loading ? 'Loading the site code…' : !admin.src ? 'Couldn’t load the site code' : admin.dirty ? '● Unpublished changes' : 'Up to date' + (admin.from ? ' · from ' + escHtml(admin.from) : '')}</span>
+        <button class="btn" id="adLock" title="Close admin on this laptop">🔒 Lock admin</button>
         <button class="btn" id="adReload" title="Load the newest code again">Reload from GitHub</button>
         <button class="btn primary" id="adPublish" ${!admin.src || admin.busy ? 'disabled' : ''}>${admin.busy ? 'Publishing…' : tok ? 'Publish' : 'Download to publish'}</button>
       </div>
-      ${!tok ? '<div class="admin-note">No GitHub key on this laptop yet, so “Publish” downloads the new index.html for you to upload. Add a key in the <b>GitHub key</b> tab to publish in one click.</div>' : ''}
+      ${!tok ? '<div class="admin-note">No GitHub key added yet, so “Publish” downloads the new index.html for you to upload. Add a key in the <b>GitHub key</b> tab once: then Publish works in one click on every laptop.</div>' : ''}
       ${admin.tokenErr && tok ? `<div class="admin-note warn">GitHub key problem: ${escHtml(admin.tokenErr)}</div>` : ''}
       <div class="admin-body"></div>`;
     const body = wrap.querySelector('.admin-body');
@@ -3039,18 +3215,27 @@
       body.innerHTML = `<div class="set-card admin-card">
         <label>Site password (everyone types this)</label><div class="admin-row"><input id="adSitePw" type="text" autocomplete="off"><button class="btn primary" id="adSiteSave">Change</button></div>
         <small>Changing it locks everyone out until they type the new one.</small>
-        <label style="margin-top:22px">Admin password (only you)</label><div class="admin-row"><input id="adAdminPw" type="password" placeholder="New admin password" autocomplete="new-password"><input id="adAdminPw2" type="password" placeholder="Type it again" autocomplete="new-password"><button class="btn primary" id="adAdminSave">Change</button></div>
-        <small>Stored scrambled, never as plain text. Then press <b>Publish</b>.</small></div>`;
+        <label style="margin-top:22px">Admin password (only you)</label><div class="admin-row"><input id="adAdminCur" type="password" placeholder="Current admin password" autocomplete="current-password"></div>
+        <div class="admin-row" style="margin-top:8px"><input id="adAdminPw" type="password" placeholder="New admin password" autocomplete="new-password"><input id="adAdminPw2" type="password" placeholder="Type it again" autocomplete="new-password"><button class="btn primary" id="adAdminSave">Change</button></div>
+        <small>At least 10 characters with letters and numbers. It’s stored only as a slow, scrambled fingerprint, and it also locks your GitHub key. Then press <b>Publish</b>.</small></div>`;
       body.querySelector('#adSitePw').value = cur;
       body.querySelector('#adSiteSave').onclick = () => {
         const v = body.querySelector('#adSitePw').value;
         if (v.length < 3) return toast('Use at least 3 characters'); if (/['\\\n]/.test(v)) return toast('The password can’t contain \' or \\');
         admin.src = admin.src.replace(/const PASSWORD = '[^'\n]*';/, () => `const PASSWORD = '${v}';`); admin.dirty = true; toast('Ready. Press Publish to change it for everyone.'); renderAdminAgain();
       };
-      body.querySelector('#adAdminSave').onclick = () => {
-        const a = body.querySelector('#adAdminPw').value, b = body.querySelector('#adAdminPw2').value;
-        if (a.length < 6) return toast('Use at least 6 characters'); if (a !== b) return toast('The two passwords don’t match');
-        admin.src = admin.src.replace(/const ADMIN_HASH = '[0-9a-f]{64}';/, () => `const ADMIN_HASH = '${sha256('globex-admin:' + a)}';`); admin.dirty = true; toast('Ready. Press Publish to change it.'); renderAdminAgain();
+      body.querySelector('#adAdminSave').onclick = async () => {
+        const cur = body.querySelector('#adAdminCur').value, a = body.querySelector('#adAdminPw').value, b = body.querySelector('#adAdminPw2').value;
+        if (a.length < 10 || !/[a-z]/i.test(a) || !/\d/.test(a)) return toast('Use at least 10 characters, with letters and numbers.');
+        if (a !== b) return toast('The two new passwords don’t match');
+        const btn = body.querySelector('#adAdminSave'); btn.disabled = true; btn.textContent = 'Checking…';
+        const curHash = (admin.src.match(/const ADMIN_HASH = '([^'\n]*)';/) || [])[1];
+        if (!(await checkAdminHash(cur, curHash).catch(() => false))) { btn.disabled = false; btn.textContent = 'Change'; adminFailed(); return toast('The current admin password is wrong.'); }
+        const nh = await makeAdminHash(a), k = await newVaultKey(a);
+        adminSession.aesKey = k.key; adminSession.salt = k.salt;             // re-lock the vault with the new password
+        const c = cfgOf(admin.src); await adminStoreVault(c);
+        admin.src = admin.src.replace(/const ADMIN_HASH = '[^'\n]*';/, () => `const ADMIN_HASH = '${nh}';`); setCfg(c);
+        toast('Ready. Press Publish to change it.'); renderAdminAgain();
       };
     } else if (admin.tab === 'games') {
       const all = [...games, ...apps].concat((cfg.hidden || []).map(id => byId.get(id) || ALL_BY_ID.get(id)).filter(g => g && !byId.has(g.id)));
@@ -3120,24 +3305,36 @@
       body.querySelector('#adDl').onclick = () => adminDownload(admin.src);
     } else if (admin.tab === 'github') {
       body.innerHTML = `<div class="set-card admin-card">
-        <p>A GitHub key lets <b>Publish</b> update the site in one click. It’s saved <b>only on this laptop</b>, never in the site, so nobody else can use it.</p>
+        <p>A GitHub key lets <b>Publish</b> update the site in one click. Add it <b>once</b> and it works on <b>every laptop</b> you open the admin panel on.</p>
+        <p class="admin-safe">🔐 The key is locked with AES-256 encryption using your admin password, so only someone who knows the admin password can unlock it. It’s never saved anywhere in readable form, and it’s only unlocked while the admin panel is open.</p>
         <ol><li>On GitHub, open <b>Settings → Developer settings → Personal access tokens → Fine-grained tokens</b> and press <b>Generate new token</b>.</li>
         <li><b>Repository access:</b> “Only select repositories” → <b>globex</b>.</li>
-        <li><b>Permissions → Contents:</b> “Read and write”. Then generate it and copy the key.</li></ol>
+        <li><b>Permissions → Contents:</b> “Read and write”. Nothing else. Then generate it and copy the key.</li></ol>
         <div class="admin-row"><input id="adTok" type="password" placeholder="Paste your GitHub key here" autocomplete="off"><button class="btn primary" id="adTokSave">Save key</button><button class="btn" id="adTokDel" ${tok ? '' : 'disabled'}>Remove key</button></div>
-        <small>${tok ? '✓ A key is saved on this laptop.' : 'No key saved.'} Don’t save it on laptops other people use.</small></div>`;
+        <small>${tok ? '✓ A key is saved (encrypted) and unlocked now.' : 'No key saved yet.'}</small></div>`;
       body.querySelector('#adTokSave').onclick = async () => {
         const v = body.querySelector('#adTok').value.trim(); if (!v) return;
+        if (!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(v)) return toast('That doesn’t look like a GitHub key (it starts with github_pat_).');
         try { const r = await fetch(GH_API + '?ref=' + BRANCH, { headers: { Authorization: 'Bearer ' + v, Accept: 'application/vnd.github+json' } });
           if (!r.ok) return toast('That key didn’t work (' + r.status + '). Check it can see the globex repo.'); }
-        catch { toast('Couldn’t check the key (GitHub blocked here?). Saved anyway.'); }
-        store.set('admin-token', v); admin.tokenErr = null; toast('Key saved on this laptop'); adminLoad(true);
+        catch { return toast('Couldn’t reach GitHub to check the key. Try on another network.'); }
+        adminSession.token = v; admin.tokenErr = null;
+        if (!admin.dirty) { admin.src = null; await adminLoad(true); }
+        const c = cfgOf(admin.src); await adminStoreVault(c); setCfg(c);
+        toast('Key saved and locked. Publishing so it works on all laptops…'); adminPublish();
       };
-      body.querySelector('#adTokDel').onclick = () => { store.del('admin-token'); toast('Key removed'); renderAdminAgain(); };
+      body.querySelector('#adTokDel').onclick = async () => {
+        if (!confirm('Remove the GitHub key from Globex? (Also delete it on GitHub if you think someone saw it.)')) return;
+        const tokNow = adminSession.token; adminSession.token = '';
+        const c = cfgOf(admin.src); await adminStoreVault(c); setCfg(c);
+        if (tokNow) { adminSession.token = tokNow; await adminPublish(); adminSession.token = ''; }
+        toast('Key removed.'); renderAdminAgain();
+      };
     }
     wrap.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { admin.tab = b.dataset.tab; renderAdminAgain(); });
     wrap.querySelector('#adReload').onclick = () => { if (admin.dirty && !confirm('Throw away your unpublished changes?')) return; admin.src = null; adminLoad(true); };
     wrap.querySelector('#adPublish').onclick = adminPublish;
+    wrap.querySelector('#adLock').onclick = () => { if (admin.dirty && !confirm('Lock admin and throw away your unpublished changes?')) return; adminLock('Admin locked.'); };
     $('rows').appendChild(wrap);
   }
 
