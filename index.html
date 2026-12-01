@@ -5,7 +5,7 @@
 <!-- Keep this line: the Globex launcher checks for it before using a download. -->
 <meta name="globex" content="site">
 <!-- Version: the launcher always picks the newest copy it can reach. Raise this number with every update. -->
-<meta name="globex-version" content="202612011300">
+<meta name="globex-version" content="202612011400">
 <!-- Optional extra addresses for this file (space-separated). The launcher remembers them and tries them first next time. -->
 <meta name="globex-mirrors" content="">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -1876,6 +1876,24 @@
   }
 
   // Engine: saved in the browser after the first download, so it works offline.
+  const AI_ENGINE_TGZ = ['https://registry.npmjs.org/@wllama/wllama/-/wllama-4.0.0.tgz', 'https://registry.yarnpkg.com/@wllama/wllama/-/wllama-4.0.0.tgz', 'https://registry.npmmirror.com/@wllama/wllama/-/wllama-4.0.0.tgz'];
+  const AI_ENGINE_TGZ_SHA = '6eb9352765126e8bb59d72ef127d77f9bc318949d5bced8bdab2e840003ec29a';
+  async function aiEngineFromTgz(name, type) {
+    let lastErr;
+    for (const u of AI_ENGINE_TGZ) {
+      try {
+        const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status);
+        const gz = new Uint8Array(await r.arrayBuffer());
+        const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', gz))].map(b => b.toString(16).padStart(2, '0')).join('');
+        if (h !== AI_ENGINE_TGZ_SHA) throw new Error('fingerprint mismatch');
+        const tar = new Uint8Array(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+        const js = new Blob([aiUntar(tar, 'package/esm/index.js')], { type: 'text/javascript' }), wasm = new Blob([aiUntar(tar, 'package/esm/wasm/wllama.wasm')], { type: 'application/wasm' });
+        await offline.putFile(`ai-engine:${AI_ENGINE}:index.js`, js).catch(() => {}); await offline.putFile(`ai-engine:${AI_ENGINE}:wasm/wllama.wasm`, wasm).catch(() => {});
+        return name === 'index.js' ? js : wasm;
+      } catch (e) { lastErr = e; }
+    }
+    throw lastErr || new Error('engine download failed');
+  }
   async function aiEngineFile(name, type) {
     const key = `ai-engine:${AI_ENGINE}:${name}`;
     let blob = await offline.file(key).catch(() => null);
@@ -1885,7 +1903,7 @@
         try { const r = await fetch(base + name); if (!r.ok) throw new Error(r.status); blob = new Blob([await r.arrayBuffer()], { type }); break; }
         catch (e) { lastErr = e; }
       }
-      if (!blob) throw lastErr || new Error('engine download failed');
+      if (!blob) blob = await aiEngineFromTgz(name, type).catch(e => { throw lastErr || e; });   // the CDNs are blocked: use the npm package itself
       await offline.putFile(key, blob).catch(() => {});
     }
     return blob;
@@ -1930,10 +1948,24 @@
     const err = new Error('blocked'); err.details = errs.join(' · '); throw err;
   }
   // npm download: each part is a small package archive; unpack it, check its fingerprint, save it.
+  // Many copies of the npm registry: schools often block one but not the others. Every piece is checked
+  // against its fingerprint (SHA-256), so a copy from any of them is exactly the right file.
   const AI_NPM_HOSTS = [
-    p => `https://registry.npmjs.org/${p.pkg}/-/${p.pkg}-${p.ver}.tgz`, p => `https://registry.npmmirror.com/${p.pkg}/-/${p.pkg}-${p.ver}.tgz`,
-    p => `https://cdn.jsdelivr.net/npm/${p.pkg}@${p.ver}/artifacts/weights.part`, p => `https://unpkg.com/${p.pkg}@${p.ver}/artifacts/weights.part`,
+    p => `https://registry.npmjs.org/${p.pkg}/-/${p.pkg}-${p.ver}.tgz`, p => `https://registry.yarnpkg.com/${p.pkg}/-/${p.pkg}-${p.ver}.tgz`,
+    p => `https://registry.npmmirror.com/${p.pkg}/-/${p.pkg}-${p.ver}.tgz`, p => `https://cdn.npmmirror.com/packages/${p.pkg}/${p.ver}/${p.pkg}-${p.ver}.tgz`,
+    p => `https://mirrors.cloud.tencent.com/npm/${p.pkg}/-/${p.pkg}-${p.ver}.tgz`, p => `https://repo.huaweicloud.com/repository/npm/${p.pkg}/-/${p.pkg}-${p.ver}.tgz`,
+    p => `https://unpkg.com/${p.pkg}@${p.ver}/artifacts/weights.part`, p => `https://cdn.jsdelivr.net/npm/${p.pkg}@${p.ver}/artifacts/weights.part`,
+    p => `https://fastly.jsdelivr.net/npm/${p.pkg}@${p.ver}/artifacts/weights.part`,
   ];
+  // Try the copy that worked last time first, then the ones that answer a quick test, then the rest.
+  async function aiNpmOrder(p) {
+    const all = AI_NPM_HOSTS.map(mk => mk(p)), host = u => u.split('/')[2], last = store.get('ai-npm-host', '');
+    const probe = u => new Promise(res => { const c = new AbortController(), t = setTimeout(() => { c.abort(); res(false); }, 6000);
+      fetch(u, { headers: { Range: 'bytes=0-1' }, signal: c.signal }).then(r => { clearTimeout(t); c.abort(); res(r.ok || r.status === 206); }, () => { clearTimeout(t); res(false); }); });
+    const ok = await Promise.all(all.map(probe));
+    const score = (u, i) => (host(u) === last ? -100 : 0) + (ok[i] ? 0 : 50) + i;
+    return all.map((u, i) => [u, score(u, i)]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+  }
   const AI_NPM_CHUNK = 16000000;   // parts are 80 MB = exactly 5 pieces
   function aiUntar(buf, want) {
     const str = (a, n) => { let t = ''; for (let i = a; i < a + n && buf[i]; i++) t += String.fromCharCode(buf[i]); return t; };
@@ -1972,14 +2004,13 @@
       const first = off / CH, count = Math.ceil(p.size / CH); off += p.size;
       if ([...Array(count).keys()].every(j => done.has(first + j))) continue;
       const base = savedBytes(); let buf = null; const errs = [];
-      for (const mk of AI_NPM_HOSTS) {
-        const url = mk(p);
+      for (const url of await aiNpmOrder(p)) {
         try {
           buf = await aiFetchNpmPart(url, p, ctrl.signal, (got, len) => {
             ai.dl.loaded = base + (len ? got / len : 0) * p.size;
             const dt = (performance.now() - t0) / 1000; if (dt > 1) ai.dl.speed = (ai.dl.loaded - b0) / dt; aiProgress();
           });
-          break;
+          store.set('ai-npm-host', url.split('/')[2]); break;
         } catch (e) { if (ctrl.signal.aborted) throw e; errs.push(url.split('/')[2] + ': ' + e.message); }
       }
       if (!buf) { const er = new Error('blocked'); er.details = errs.join(' · '); throw er; }
@@ -2147,6 +2178,8 @@
     await probe(AI_ENGINE_BASES[0] + 'index.js', 'AI engine download (jsDelivr)');
     await probe('https://en.wikipedia.org/w/api.php?action=query&meta=siteinfo&format=json&origin=*', 'Wikipedia (for fact checks)');
     await probe('https://registry.npmjs.org/tripilot-model-qwen-part-1', 'Quick AI download (npm)');
+    await probe('https://registry.yarnpkg.com/tripilot-model-qwen-part-1', 'Quick AI download (Yarn mirror)');
+    await probe('https://registry.npmmirror.com/tripilot-model-qwen-part-1', 'Quick AI download (npmmirror)');
     await probe('https://huggingface.co/api/models/Qwen/Qwen2.5-0.5B-Instruct-GGUF', 'Smart/Vision download (Hugging Face)');
     await probe('https://hf-mirror.com/api/models/Qwen/Qwen2.5-0.5B-Instruct-GGUF', 'Backup model download (hf-mirror)');
     const saved = AI_MODELS.filter(x => aiReady(x.id)).map(x => x.name);
